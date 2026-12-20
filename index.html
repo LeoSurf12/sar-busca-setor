@@ -1,0 +1,1518 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SAR Setor - Navegação Marítima</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #020617;
+            color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            overflow-x: hidden;
+            font-size: 16px;
+        }
+        .font-mono-num {
+            font-family: 'JetBrains Mono', monospace;
+            font-variant-numeric: tabular-nums;
+        }
+
+        body.night-vision {
+            background-color: #000000 !important;
+            color: #ef4444 !important;
+        }
+        body.night-vision .nv-panel {
+            background-color: #0f0202 !important;
+            border-color: #7f1d1d !important;
+        }
+        body.night-vision .nv-sub {
+            color: #dc2626 !important;
+        }
+        body.night-vision .nv-accent {
+            color: #ff3b3b !important;
+            border-color: #ef4444 !important;
+        }
+        body.night-vision .nv-btn-primary {
+            background-color: #7f1d1d !important;
+            color: #fecaca !important;
+            border-color: #ef4444 !important;
+        }
+        body.night-vision svg text {
+            fill: #ef4444 !important;
+        }
+        body.night-vision .nv-ring {
+            stroke: #991b1b !important;
+        }
+        body.night-vision .nv-target-marker {
+            fill: #ff0000 !important;
+            stroke: #ffffff !important;
+        }
+
+        @keyframes flash-amber {
+            0%, 100% { box-shadow: inset 0 0 0 0 rgba(245, 158, 11, 0); background-color: #020617; }
+            50% { box-shadow: inset 0 0 90px 26px rgba(245, 158, 11, 0.75); background-color: #451a03; }
+        }
+        @keyframes flash-red {
+            0%, 100% { box-shadow: inset 0 0 0 0 rgba(239, 68, 68, 0); background-color: #020617; }
+            50% { box-shadow: inset 0 0 110px 34px rgba(239, 68, 68, 0.88); background-color: #450a0a; }
+        }
+        @keyframes pulse-green {
+            0%, 100% { box-shadow: inset 0 0 0 0 rgba(34, 197, 94, 0); border-color: #22c55e; }
+            50% { box-shadow: inset 0 0 44px 12px rgba(34, 197, 94, 0.48); border-color: #86efac; }
+        }
+        .alert-flash-amber { animation: flash-amber 0.8s infinite; }
+        .alert-flash-red { animation: flash-red 0.5s infinite; }
+        .alert-pulse-green { animation: pulse-green 1.2s infinite; }
+
+        #compass-rose {
+            transition: transform 0.15s ease-out;
+            transform-origin: 120px 120px;
+        }
+        #bearing-arrow {
+            transition: transform 0.15s ease-out;
+            transform-origin: 120px 120px;
+        }
+
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col pb-10 transition-colors duration-300">
+
+    <!-- CABEÇALHO SUPERIOR (COM GPS AO LADO DO NOME DO APP) -->
+    <header class="sticky top-0 z-40 bg-slate-950/95 backdrop-blur-md border-b border-slate-800 nv-panel px-3 py-2.5">
+        <div class="max-w-xl mx-auto flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+                <div class="w-9 h-9 rounded-lg bg-amber-500/20 border border-amber-500/50 flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5 text-amber-400 nv-accent" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="9"/>
+                        <path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>
+                        <path d="m14.5 9.5-5 5M14.5 9.5l-2 5-3-3 5-2Z" fill="currentColor"/>
+                    </svg>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h1 class="text-base font-black tracking-tight leading-none text-white nv-accent">SAR SETOR</h1>
+                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-slate-900 border border-slate-700 text-[11px] font-mono-num font-bold text-slate-200 nv-panel">
+                            <span id="gps-status-dot" class="w-2 h-2 rounded-full bg-red-500"></span>
+                            <span id="gps-accuracy">-- m</span>
+                        </span>
+                    </div>
+                    <p id="sensor-mode-label" class="text-[11px] text-slate-300 nv-sub font-semibold tracking-wide truncate mt-0.5">Aguardando GPS</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button id="btn-sensors" onclick="enableSensorsAndAudio()" class="px-3 py-2 rounded-lg text-xs font-extrabold bg-sky-600 hover:bg-sky-500 text-white border border-sky-400/50 flex items-center gap-1.5 transition active:scale-95 nv-btn-primary">
+                    <span id="sensor-dot" class="w-2.5 h-2.5 rounded-full bg-amber-300 animate-pulse"></span>
+                    <span>Sensores</span>
+                </button>
+                <button id="btn-night" onclick="toggleNightVision()" title="Modo Noturno Vermelho" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-red-400 transition active:scale-95 nv-panel">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+                    </svg>
+                </button>
+                <button onclick="openResetModal()" title="Reiniciar Operação" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition active:scale-95 nv-panel">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-xl w-full mx-auto px-3 pt-3 flex-1 flex flex-col gap-3">
+
+        <!-- BARRA DE PROGRESSO DAS 5 ETAPAS -->
+        <div class="grid grid-cols-5 gap-1 bg-slate-900/95 p-1 rounded-xl border border-slate-800 nv-panel" id="stepper-bar">
+            <button onclick="goToStage(1)" id="step-btn-1" class="step-pill py-2 rounded-lg text-xs font-extrabold uppercase tracking-wide transition">1. Boia</button>
+            <button onclick="goToStage(2)" id="step-btn-2" class="step-pill py-2 rounded-lg text-xs font-extrabold uppercase tracking-wide transition">2. Datum</button>
+            <button onclick="goToStage(3)" id="step-btn-3" class="step-pill py-2 rounded-lg text-xs font-extrabold uppercase tracking-wide transition">3. Rumo</button>
+            <button onclick="goToStage(4)" id="step-btn-4" class="step-pill py-2 rounded-lg text-xs font-extrabold uppercase tracking-wide transition">4. Setor</button>
+            <button onclick="goToStage(5)" id="step-btn-5" class="step-pill py-2 rounded-lg text-xs font-extrabold uppercase tracking-wide transition">5. Fim</button>
+        </div>
+
+        <!-- PAINEL FIXO DE INSTRUMENTOS: BÚSSOLA GRANDE + VELOCIDADE + TIMER + RUMO ALVO -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 shadow-xl nv-panel">
+            <div class="flex flex-col items-center">
+                <div class="relative w-64 h-64 sm:w-72 sm:h-72">
+                    <svg viewBox="0 0 240 240" class="w-full h-full">
+                        <circle cx="120" cy="120" r="114" fill="#020617" stroke="#475569" stroke-width="3.5" class="nv-ring"/>
+                        <circle cx="120" cy="120" r="88" fill="none" stroke="#1e293b" stroke-width="2" stroke-dasharray="4 4" class="nv-ring"/>
+
+                        <g id="compass-rose">
+                            <g id="compass-ticks"></g>
+                            <text x="120" y="37" text-anchor="middle" fill="#ef4444" font-size="22" font-weight="900">N</text>
+                            <text x="120" y="219" text-anchor="middle" fill="#e2e8f0" font-size="17" font-weight="800">S</text>
+                            <text x="207" y="127" text-anchor="middle" fill="#e2e8f0" font-size="17" font-weight="800">E</text>
+                            <text x="33" y="127" text-anchor="middle" fill="#e2e8f0" font-size="17" font-weight="800">O</text>
+                        </g>
+
+                        <g id="bearing-arrow" style="display: none;">
+                            <polygon points="120,6 105,40 135,40" fill="#f59e0b" stroke="#ffffff" stroke-width="2.2" class="nv-target-marker"/>
+                            <line x1="120" y1="40" x2="120" y2="62" stroke="#f59e0b" stroke-width="4" stroke-dasharray="4 3"/>
+                        </g>
+
+                        <polygon points="120,0 112,16 128,16" fill="#38bdf8"/>
+                        <line x1="120" y1="16" x2="120" y2="32" stroke="#38bdf8" stroke-width="3"/>
+
+                        <circle cx="120" cy="120" r="50" fill="#0f172a" stroke="#475569" stroke-width="2.5" class="nv-ring"/>
+                        <text id="heading-display" x="120" y="124" text-anchor="middle" fill="#ffffff" font-size="34" font-weight="900" class="font-mono-num">000°</text>
+                        <text id="heading-cardinal" x="120" y="146" text-anchor="middle" fill="#38bdf8" font-size="14" font-weight="800">N</text>
+                    </svg>
+                </div>
+
+                <div id="deviation-pill" class="hidden mt-1.5 px-3.5 py-1 rounded-full text-sm font-black font-mono-num border-2">
+                    ALVO: 000°
+                </div>
+            </div>
+
+            <div class="mt-3 grid grid-cols-3 gap-2">
+                <div class="bg-slate-950/95 border border-slate-800 rounded-xl p-2.5 text-center nv-panel">
+                    <span class="block text-[11px] font-extrabold uppercase text-slate-300 nv-sub">Velocidade</span>
+                    <div class="flex items-baseline justify-center gap-1 mt-0.5">
+                        <span id="speed-kts" class="text-3xl font-black font-mono-num text-emerald-400 nv-accent leading-none">0.0</span>
+                        <span class="text-xs font-bold text-slate-300 nv-sub">kts</span>
+                    </div>
+                    <div id="target-speed-badge" class="hidden mt-1 text-xs font-extrabold font-mono-num px-1.5 py-0.5 rounded bg-slate-800 text-slate-100">
+                        Alvo: 0.0 kt
+                    </div>
+                </div>
+
+                <div id="top-timer-box" class="bg-slate-950/95 border-2 border-sky-500/50 rounded-xl p-2.5 text-center nv-panel flex flex-col justify-center">
+                    <span id="top-timer-label" class="block text-[11px] font-extrabold uppercase text-sky-300 nv-sub">Timer</span>
+                    <span id="top-timer-display" class="text-3xl sm:text-4xl font-black font-mono-num text-white nv-accent leading-tight mt-0.5">--:--</span>
+                </div>
+
+                <div id="target-hdg-box" class="bg-slate-950/95 border-2 border-amber-500/50 rounded-xl p-2.5 text-center nv-panel">
+                    <span id="target-hdg-label" class="block text-[11px] font-extrabold uppercase text-amber-300 nv-sub">Rumo Alvo</span>
+                    <span id="target-hdg-val" class="text-3xl font-black font-mono-num text-amber-300 nv-accent leading-tight">---°</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- BANNER DE ALERTA GLOBAL -->
+        <div id="global-alert-banner" class="hidden rounded-xl p-3.5 border-2 text-center font-black tracking-wide text-base shadow-lg transition-all">
+            ALERTA OPERACIONAL
+        </div>
+
+        <!-- ETAPA 1: LANÇAMENTO DA BOIA -->
+        <section id="stage-1" class="stage-panel bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl nv-panel flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+                <div>
+                    <span class="text-xs font-extrabold uppercase tracking-widest text-sky-400 nv-sub">Etapa 1 de 5</span>
+                    <h2 class="text-xl font-black text-white nv-accent">Lançamento da Boia (Datum)</h2>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-800 text-xs font-bold text-slate-200 nv-panel">Deriva</span>
+            </div>
+
+            <p class="text-sm text-slate-300 nv-sub leading-relaxed">
+                Ao lançar a boia na água, marque o Datum para iniciar a espera de deriva e a gravação automática do trajeto.
+            </p>
+
+            <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 nv-panel flex items-center justify-between gap-2">
+                <div>
+                    <span class="block text-xs font-extrabold uppercase text-slate-300 nv-sub">Tempo de Espera (Deriva)</span>
+                    <span class="text-xs text-slate-400">Ajuste em minutos</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button onclick="adjustDriftTime(-30)" class="w-10 h-10 rounded-lg bg-slate-800 hover:bg-slate-700 font-bold text-xl active:scale-95 nv-panel">-</button>
+                    <input id="drift-minutes-input" type="number" min="0.5" max="60" step="0.5" value="2" onchange="setDriftTimeFromInput()" class="w-20 text-center bg-slate-900 border border-slate-700 rounded-lg py-2 font-mono-num font-bold text-base text-white nv-panel">
+                    <button onclick="adjustDriftTime(30)" class="w-10 h-10 rounded-lg bg-slate-800 hover:bg-slate-700 font-bold text-xl active:scale-95 nv-panel">+</button>
+                </div>
+            </div>
+
+            <button onclick="markDatum()" class="w-full py-4 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-slate-950 font-black text-base tracking-wide shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 transition nv-btn-primary">
+                MARCAR BOIA (DATUM)
+            </button>
+
+            <div id="datum-info-card" class="hidden bg-slate-950 border border-emerald-500/40 rounded-xl p-3.5 flex flex-col gap-2 nv-panel">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold uppercase text-emerald-400">Datum Registrado</span>
+                    <span id="datum-timestamp" class="text-xs font-mono-num text-slate-300">--:--:--</span>
+                </div>
+                <div id="datum-coords-saved" class="text-sm font-mono-num text-slate-100 font-bold">---</div>
+                <div class="mt-1 pt-2 border-t border-slate-800 flex items-center justify-between">
+                    <span class="text-xs text-slate-400 uppercase font-bold">Espera da Deriva (veja no Timer acima)</span>
+                    <button onclick="toggleDriftTimer()" id="btn-drift-toggle" class="px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm font-bold nv-panel">Pausar</button>
+                </div>
+            </div>
+
+            <button onclick="goToStage(2)" class="w-full py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-extrabold text-sm flex items-center justify-center gap-2 transition active:scale-95 nv-panel">
+                Ir para Etapa 2: Retornar ao Ponto Inicial →
+            </button>
+        </section>
+
+        <!-- ETAPA 2: RETORNO AO DATUM -->
+        <section id="stage-2" class="stage-panel hidden bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl nv-panel flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+                <div>
+                    <span class="text-xs font-extrabold uppercase tracking-widest text-sky-400 nv-sub">Etapa 2 de 5</span>
+                    <h2 class="text-xl font-black text-white nv-accent">Retorno ao Ponto Inicial</h2>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-bold">Haversine</span>
+            </div>
+
+            <p class="text-sm text-slate-300 nv-sub leading-relaxed">
+                Siga a seta âmbar grande na bússola até o ponto do Datum.
+            </p>
+
+            <div id="datum-proximity-box" class="grid grid-cols-2 gap-2.5 bg-slate-950 border-2 border-slate-800 rounded-xl p-3.5 transition nv-panel">
+                <div class="text-center border-r border-slate-800 pr-2">
+                    <span class="block text-xs font-extrabold uppercase text-slate-400 nv-sub">Distância</span>
+                    <span id="dist-meters" class="text-4xl font-black font-mono-num text-white nv-accent">-- m</span>
+                    <span id="dist-nm" class="block text-sm font-mono-num text-slate-400 mt-0.5">0.00 MN</span>
+                </div>
+                <div class="text-center pl-2">
+                    <span class="block text-xs font-extrabold uppercase text-slate-400 nv-sub">Bearing</span>
+                    <span id="bearing-to-datum" class="text-4xl font-black font-mono-num text-amber-400 nv-accent">---°</span>
+                    <span class="block text-xs text-slate-400 mt-0.5">Rumo p/ voltar</span>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between bg-slate-950/90 border border-slate-800 rounded-xl px-3.5 py-2.5 nv-panel">
+                <span class="text-sm font-bold text-slate-200">Raio de Alerta:</span>
+                <select id="arrival-radius" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm font-bold font-mono-num text-white nv-panel">
+                    <option value="15">15 metros</option>
+                    <option value="25" selected>25 metros</option>
+                    <option value="50">50 metros</option>
+                    <option value="100">100 metros</option>
+                </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 mt-1">
+                <button onclick="goToStage(1)" class="py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 font-bold text-sm transition active:scale-95 nv-panel">← Voltar</button>
+                <button onclick="goToStage(3)" class="py-3.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm transition active:scale-95 nv-btn-primary">Etapa 3: Rumo →</button>
+            </div>
+        </section>
+
+        <!-- ETAPA 3: RUMO & VELOCIDADE -->
+        <section id="stage-3" class="stage-panel hidden bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl nv-panel flex flex-col gap-3">
+            <div>
+                <span class="text-xs font-extrabold uppercase tracking-widest text-sky-400 nv-sub">Etapa 3 de 5</span>
+                <h2 class="text-xl font-black text-white nv-accent">Rumo da Boia & Velocidade</h2>
+            </div>
+
+            <p class="text-sm text-slate-300 nv-sub leading-relaxed">
+                Trave o rumo inicial e a velocidade. Os <strong>3 setores (9 pernadas)</strong> rodarão em sequência automática repetindo os mesmos rumos.
+            </p>
+
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 flex flex-col gap-2 nv-panel">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold uppercase text-slate-300 nv-sub">Rumo Inicial da Pernada 1</span>
+                    <span id="locked-hdg-display" class="text-3xl font-black font-mono-num text-amber-400 nv-accent">000°</span>
+                </div>
+                <button onclick="lockInitialHeading()" class="w-full py-3 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-200 font-extrabold text-sm transition active:scale-95 nv-btn-primary">
+                    TRAVAR RUMO ATUAL DA BÚSSOLA
+                </button>
+                <div class="grid grid-cols-4 gap-1.5 mt-1">
+                    <button onclick="adjustLockedHeading(-5)" class="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm font-mono-num font-bold nv-panel">-5°</button>
+                    <button onclick="adjustLockedHeading(-1)" class="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm font-mono-num font-bold nv-panel">-1°</button>
+                    <button onclick="adjustLockedHeading(1)" class="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm font-mono-num font-bold nv-panel">+1°</button>
+                    <button onclick="adjustLockedHeading(5)" class="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm font-mono-num font-bold nv-panel">+5°</button>
+                </div>
+            </div>
+
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 flex flex-col gap-2 nv-panel">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold uppercase text-slate-300 nv-sub">Velocidade Alvo Constante</span>
+                    <span class="text-2xl font-black font-mono-num text-emerald-400 nv-accent"><span id="setup-target-speed">6.0</span> kts</span>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="recordTargetSpeed()" class="flex-1 py-2.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/50 text-emerald-200 font-bold text-xs transition active:scale-95 nv-btn-primary">
+                        GRAVAR VEL. ATUAL
+                    </button>
+                    <button onclick="adjustTargetSpeed(-0.5)" class="px-3.5 py-2.5 rounded-lg bg-slate-800 font-bold text-sm nv-panel">-0.5</button>
+                    <button onclick="adjustTargetSpeed(0.5)" class="px-3.5 py-2.5 rounded-lg bg-slate-800 font-bold text-sm nv-panel">+0.5</button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 nv-panel">
+                    <span class="block text-xs font-extrabold uppercase text-slate-300 nv-sub mb-1.5">Sentido Guinada</span>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button id="btn-dir-stbd" onclick="setTurnDirection(1)" class="py-2 rounded-lg text-xs font-extrabold bg-sky-600 text-white border border-sky-400">BE +120°</button>
+                        <button id="btn-dir-port" onclick="setTurnDirection(-1)" class="py-2 rounded-lg text-xs font-extrabold bg-slate-800 text-slate-300 border border-slate-700">BB -120°</button>
+                    </div>
+                </div>
+
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 nv-panel">
+                    <span class="block text-xs font-extrabold uppercase text-slate-300 nv-sub mb-1.5">Tempo / Pernada</span>
+                    <div class="flex items-center justify-between gap-1">
+                        <button onclick="adjustLegDuration(-15)" class="w-8 h-8 rounded bg-slate-800 font-bold text-base nv-panel">-</button>
+                        <span id="setup-leg-time" class="font-mono-num font-bold text-base text-white nv-accent">01:00</span>
+                        <button onclick="adjustLegDuration(15)" class="w-8 h-8 rounded bg-slate-800 font-bold text-base nv-panel">+</button>
+                    </div>
+                </div>
+            </div>
+
+            <button onclick="startSectorExecution()" class="w-full py-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-black text-base tracking-wide shadow-lg shadow-emerald-500/20 transition nv-btn-primary">
+                INICIAR 3 SETORES SEQUENCIAIS →
+            </button>
+            <button onclick="goToStage(2)" class="text-sm text-slate-300 hover:text-white font-semibold py-1">← Voltar para Etapa 2</button>
+        </section>
+
+        <!-- ETAPA 4: EXECUÇÃO SEQUENCIAL (SETORES 1, 2 E 3) -->
+        <section id="stage-4" class="stage-panel hidden bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl nv-panel flex flex-col gap-3">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <span id="exec-set-label" class="text-xs font-extrabold uppercase tracking-widest text-emerald-400 nv-sub">Setor 1 de 3 • Sequência Automática</span>
+                    <h2 id="exec-leg-title" class="text-2xl font-black text-white nv-accent">PERNADA 1 DE 3</h2>
+                </div>
+                <div class="flex flex-col items-center shrink-0">
+                    <canvas id="track-plot" width="220" height="220" class="w-28 h-28 bg-slate-950 rounded-xl border border-slate-800 nv-panel"></canvas>
+                    <span id="track-plot-scale" class="text-[10px] font-mono-num text-slate-400 nv-sub mt-0.5">Raio: 150 m</span>
+                </div>
+            </div>
+
+            <div id="leg-timer-box" class="bg-slate-950 border-2 border-slate-800 rounded-2xl py-3 px-3 text-center transition-all nv-panel">
+                <div id="next-turn-preview" class="text-base font-extrabold text-amber-300 nv-sub font-mono-num">
+                    Próxima guinada: +120° → Rumo 120°
+                </div>
+            </div>
+
+            <div id="speed-warning-box" class="hidden rounded-xl py-2.5 px-3 bg-amber-500/20 border border-amber-500/60 text-amber-200 text-sm font-extrabold text-center">
+                ATENÇÃO: Ajuste a velocidade!
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+                <button onclick="toggleLegPause()" id="btn-leg-pause" class="py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold text-sm text-white transition active:scale-95 nv-panel">
+                    Pausar
+                </button>
+                <button onclick="advanceLegOrFinish()" class="py-3.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 font-bold text-sm text-amber-200 transition active:scale-95 nv-btn-primary">
+                    Pular / Guinada
+                </button>
+                <button onclick="goToStage(5)" class="py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold text-sm text-slate-200 transition active:scale-95 nv-panel">
+                    Finalizar
+                </button>
+            </div>
+        </section>
+
+        <!-- ETAPA 5: FIM DOS 3 SETORES -->
+        <section id="stage-5" class="stage-panel hidden bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl nv-panel flex flex-col gap-3">
+            <div class="text-center py-2">
+                <span class="inline-block px-3.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 text-xs font-black uppercase tracking-widest mb-1.5">
+                    Ciclo Sequencial Concluído
+                </span>
+                <h2 class="text-2xl font-black text-white nv-accent">BUSCA EM SETOR FINALIZADA</h2>
+                <p class="text-sm text-slate-300 nv-sub mt-1">Os 3 setores (9 pernadas) repetiram os rumos base sem acréscimo de 30°.</p>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 bg-slate-950 border border-slate-800 rounded-xl p-3 text-center nv-panel">
+                <div>
+                    <span class="block text-xs font-bold uppercase text-slate-400 nv-sub">Setores</span>
+                    <span id="summary-set-num" class="text-2xl font-black font-mono-num text-white nv-accent">3/3</span>
+                </div>
+                <div>
+                    <span class="block text-xs font-bold uppercase text-slate-400 nv-sub">Rumo Base</span>
+                    <span id="summary-hdg" class="text-2xl font-black font-mono-num text-amber-400 nv-accent">000°</span>
+                </div>
+                <div>
+                    <span class="block text-xs font-bold uppercase text-slate-400 nv-sub">Pernada</span>
+                    <span id="summary-time" class="text-2xl font-black font-mono-num text-sky-400 nv-accent">01:00</span>
+                </div>
+            </div>
+
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 flex flex-col gap-2.5 nv-panel">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-slate-200">Repetir ou Ajustar Novo Ciclo</span>
+
+                <div class="flex items-center justify-between">
+                    <span class="text-sm text-slate-300">Tempo / Pernada:</span>
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="adjustLegDuration(-15)" class="w-9 h-9 rounded-lg bg-slate-800 font-bold text-base nv-panel">-</button>
+                        <span id="next-leg-time" class="w-16 text-center font-mono-num font-bold text-base">01:00</span>
+                        <button onclick="adjustLegDuration(15)" class="w-9 h-9 rounded-lg bg-slate-800 font-bold text-base nv-panel">+</button>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between">
+                    <span class="text-sm text-slate-300">Velocidade Alvo:</span>
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="adjustTargetSpeed(-0.5)" class="w-9 h-9 rounded-lg bg-slate-800 font-bold text-base nv-panel">-</button>
+                        <span id="next-target-speed" class="w-16 text-center font-mono-num font-bold text-base">6.0 kt</span>
+                        <button onclick="adjustTargetSpeed(0.5)" class="w-9 h-9 rounded-lg bg-slate-800 font-bold text-base nv-panel">+</button>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between">
+                    <span class="text-sm text-slate-300">Defasagem Entre Setores:</span>
+                    <select id="set-offset-select" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm font-bold font-mono-num text-white nv-panel">
+                        <option value="0" selected>0° (Manter rumos base)</option>
+                        <option value="30">+30° (IAMSAR)</option>
+                        <option value="-30">-30° (Bombordo)</option>
+                    </select>
+                </div>
+            </div>
+
+            <button onclick="startNewSectorSet()" class="w-full py-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-black text-base tracking-wide shadow-lg transition active:scale-95 nv-btn-primary">
+                INICIAR NOVO CICLO DE 3 SETORES
+            </button>
+        </section>
+
+        <!-- COORDENADAS E REGISTRO DE TRAJETO (GPX / TRACKLOG) ANTES DO MODO SIMULAÇÃO -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl p-3 shadow-lg nv-panel flex flex-col gap-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono-num">
+                <div class="bg-slate-950/90 rounded-lg px-3 py-2 border border-slate-800 nv-panel">
+                    <span class="block text-[10px] text-slate-400 nv-sub font-sans font-extrabold uppercase">Decimal (DD)</span>
+                    <span id="coord-dd" class="text-slate-100 text-sm font-bold">---.----- , ---.-----</span>
+                </div>
+                <div class="bg-slate-950/90 rounded-lg px-3 py-2 border border-slate-800 nv-panel">
+                    <span class="block text-[10px] text-slate-400 nv-sub font-sans font-extrabold uppercase">Náutico (DDM)</span>
+                    <span id="coord-ddm" class="text-sky-300 nv-accent text-sm font-bold">--° --.---' / ---° --.---'</span>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-0.5">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span id="trk-status-dot" class="w-3 h-3 rounded-full bg-slate-600 shrink-0"></span>
+                    <div class="truncate">
+                        <span id="trk-status-text" class="text-xs font-black uppercase tracking-wide text-slate-200 nv-accent">Tracklog Parado</span>
+                        <span class="text-xs font-mono-num text-slate-300 nv-sub ml-1">
+                            (<span id="trk-points-count">0</span> pts • <span id="trk-wpt-count">0</span> wpts)
+                        </span>
+                    </div>
+                </div>
+                <label class="flex items-center gap-1.5 text-xs font-semibold text-slate-300 nv-sub cursor-pointer shrink-0">
+                    <input type="checkbox" id="auto-record-datum" checked class="accent-red-500 w-4 h-4 rounded">
+                    <span>Auto Datum</span>
+                </label>
+            </div>
+
+            <div class="grid grid-cols-12 gap-1.5">
+                <button id="btn-trk-toggle" onclick="toggleTrackRecording()" class="col-span-5 py-2.5 px-2 rounded-xl bg-red-600/20 hover:bg-red-600/30 border border-red-500/50 text-red-200 font-extrabold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 nv-btn-primary">
+                    <span id="btn-trk-icon" class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
+                    <span id="btn-trk-label">Gravar Trajeto</span>
+                </button>
+                <button onclick="exportGPX()" class="col-span-4 py-2.5 px-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/50 text-emerald-200 font-extrabold text-xs flex items-center justify-center gap-1 transition active:scale-95 nv-panel">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/>
+                    </svg>
+                    <span>Baixar .GPX</span>
+                </button>
+                <button onclick="openClearTrackModal()" class="col-span-3 py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs transition active:scale-95 nv-panel">
+                    Limpar
+                </button>
+            </div>
+        </section>
+
+        <!-- MODO SIMULAÇÃO -->
+        <section class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3.5 nv-panel">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-purple-400"></span>
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-slate-200">Modo Simulação (Teste sem GPS)</span>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="sim-toggle" onchange="toggleSimulation()" class="sr-only peer">
+                    <div class="w-11 h-6 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
+                </label>
+            </div>
+
+            <div id="sim-controls" class="hidden mt-3 pt-3 border-t border-slate-800 flex flex-col gap-3">
+                <div>
+                    <div class="flex justify-between text-xs font-mono-num text-slate-300 mb-1">
+                        <span>Rumo Simulado (Proa)</span>
+                        <span id="sim-hdg-val">000°</span>
+                    </div>
+                    <input type="range" id="sim-hdg-slider" min="0" max="359" value="0" oninput="updateSimValues()" class="w-full accent-purple-500">
+                </div>
+                <div>
+                    <div class="flex justify-between text-xs font-mono-num text-slate-300 mb-1">
+                        <span>Velocidade Simulada (Nós)</span>
+                        <span id="sim-spd-val">6.0 kts</span>
+                    </div>
+                    <input type="range" id="sim-spd-slider" min="0" max="20" step="0.5" value="6" oninput="updateSimValues()" class="w-full accent-purple-500">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="simulateMoveCloserToDatum()" class="py-2 rounded-lg bg-purple-900/50 hover:bg-purple-800/60 border border-purple-500/40 text-xs font-bold text-purple-100">
+                        Simular Chegada ao Datum
+                    </button>
+                    <button onclick="simulateJumpTo3Sec()" class="py-2 rounded-lg bg-amber-900/50 hover:bg-amber-800/60 border border-amber-500/40 text-xs font-bold text-amber-100">
+                        Testar Alarme 3 Seg
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- MODAIS -->
+    <div id="reset-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl p-5 max-w-xs w-full text-center shadow-2xl nv-panel">
+            <h3 class="text-lg font-extrabold text-white nv-accent">Reiniciar Operação?</h3>
+            <p class="text-sm text-slate-300 nv-sub mt-1.5 mb-4">Isso apagará o Datum salvo, o progresso dos setores e os timers em execução.</p>
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="closeResetModal()" class="py-2.5 rounded-xl bg-slate-800 text-slate-200 font-bold text-sm">Cancelar</button>
+                <button onclick="confirmFullReset()" class="py-2.5 rounded-xl bg-red-600 text-white font-bold text-sm">Sim, Reiniciar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="clear-track-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl p-5 max-w-xs w-full text-center shadow-2xl nv-panel">
+            <h3 class="text-lg font-extrabold text-white nv-accent">Limpar Trajeto Gravado?</h3>
+            <p class="text-sm text-slate-300 nv-sub mt-1.5 mb-4">Todos os pontos da trilha e waypoints salvos na memória serão apagados.</p>
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="closeClearTrackModal()" class="py-2.5 rounded-xl bg-slate-800 text-slate-200 font-bold text-sm">Cancelar</button>
+                <button onclick="confirmClearTrack()" class="py-2.5 rounded-xl bg-red-600 text-white font-bold text-sm">Sim, Limpar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const TOTAL_SEQUENTIAL_SETS = 3;
+
+        const state = {
+            stage: 1,
+            nightVision: false,
+            simulation: false,
+            sensorsActive: false,
+
+            heading: 0,
+            speedKts: 0.0,
+            accuracyM: null,
+            lat: null,
+            lon: null,
+
+            datum: null,
+            driftDurationSec: 120,
+            driftRemainingSec: 120,
+            driftTimerId: null,
+            driftRunning: false,
+
+            arrivedAlertTriggered: false,
+
+            setNumber: 1,
+            legNumber: 1,
+            initialHeading: 0,
+            currentTargetHdg: 0,
+            turnDirection: 1,
+            targetSpeedKts: 6.0,
+            legDurationSec: 60,
+            legRemainingSec: 60,
+            legTimerId: null,
+            legRunning: false,
+
+            recordingTrack: false,
+            trackPoints: [],
+            waypoints: [],
+            lastTrackTimeMs: 0,
+            lastTrackLat: null,
+            lastTrackLon: null,
+
+            audioCtx: null,
+            watchId: null,
+            wakeLock: null
+        };
+
+        window.onload = function() {
+            buildCompassTicks();
+            updateStageUI();
+            updateSetupDisplays();
+            renderTelemetry();
+            renderTrackPlot();
+        };
+
+        function buildCompassTicks() {
+            const container = document.getElementById('compass-ticks');
+            let html = '';
+            for (let i = 0; i < 360; i += 10) {
+                const isMajor = i % 30 === 0;
+                const y1 = isMajor ? 12 : 18;
+                const y2 = 25;
+                const color = isMajor ? '#f1f5f9' : '#64748b';
+                const width = isMajor ? 2.6 : 1.3;
+                html += `<line x1="120" y1="${y1}" x2="120" y2="${y2}" stroke="${color}" stroke-width="${width}" transform="rotate(${i} 120 120)" />`;
+            }
+            container.innerHTML = html;
+        }
+
+        function ensureAudio() {
+            if (!state.audioCtx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) state.audioCtx = new AudioCtx();
+            }
+            if (state.audioCtx && state.audioCtx.state === 'suspended') {
+                state.audioCtx.resume();
+            }
+        }
+
+        async function requestScreenWakeLock() {
+            try {
+                if (!('wakeLock' in navigator)) return;
+                if (state.wakeLock) return;
+                state.wakeLock = await navigator.wakeLock.request('screen');
+                state.wakeLock.addEventListener('release', () => {
+                    state.wakeLock = null;
+                });
+            } catch (e) {}
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && state.sensorsActive) {
+                requestScreenWakeLock();
+            }
+        });
+
+        function playBeep(freq = 880, durationMs = 180, type = 'sine', volume = 0.25) {
+            try {
+                ensureAudio();
+                if (!state.audioCtx) return;
+                const osc = state.audioCtx.createOscillator();
+                const gain = state.audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, state.audioCtx.currentTime);
+                gain.gain.setValueAtTime(volume, state.audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, state.audioCtx.currentTime + durationMs / 1000);
+                osc.connect(gain);
+                gain.connect(state.audioCtx.destination);
+                osc.start();
+                osc.stop(state.audioCtx.currentTime + durationMs / 1000);
+            } catch (e) {}
+        }
+
+        function triggerVibrate(pattern) {
+            if (navigator.vibrate) {
+                try { navigator.vibrate(pattern); } catch (e) {}
+            }
+        }
+
+        let bannerTimeout = null;
+        function showAlertBanner(text, mode = 'amber', durationMs = 0) {
+            const banner = document.getElementById('global-alert-banner');
+            banner.textContent = text;
+            banner.classList.remove('hidden', 'bg-amber-500/20', 'border-amber-400', 'text-amber-200', 'bg-red-600/30', 'border-red-500', 'text-red-100', 'bg-emerald-500/20', 'border-emerald-400', 'text-emerald-200');
+            if (mode === 'red') banner.classList.add('bg-red-600/30', 'border-red-500', 'text-red-100');
+            else if (mode === 'green') banner.classList.add('bg-emerald-500/20', 'border-emerald-400', 'text-emerald-200');
+            else banner.classList.add('bg-amber-500/20', 'border-amber-400', 'text-amber-200');
+
+            if (bannerTimeout) clearTimeout(bannerTimeout);
+            if (durationMs > 0) bannerTimeout = setTimeout(() => banner.classList.add('hidden'), durationMs);
+        }
+
+        function hideAlertBanner() {
+            document.getElementById('global-alert-banner').classList.add('hidden');
+            document.body.classList.remove('alert-flash-amber', 'alert-flash-red');
+        }
+
+        async function enableSensorsAndAudio() {
+            ensureAudio();
+            requestScreenWakeLock();
+            playBeep(660, 120);
+
+            if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+                try {
+                    const response = await DeviceOrientationEvent.requestPermission();
+                    if (response === 'granted') {
+                        window.addEventListener('deviceorientation', handleOrientation, true);
+                    }
+                } catch (e) {}
+            } else {
+                window.addEventListener('deviceorientationabsolute', handleOrientation, true);
+                window.addEventListener('deviceorientation', handleOrientation, true);
+            }
+
+            if (navigator.geolocation) {
+                if (state.watchId !== null) navigator.geolocation.clearWatch(state.watchId);
+                state.watchId = navigator.geolocation.watchPosition(
+                    handleGPSPosition,
+                    (err) => {
+                        document.getElementById('sensor-mode-label').textContent = 'Erro GPS: ' + err.message;
+                        document.getElementById('gps-status-dot').className = 'w-2 h-2 rounded-full bg-red-500';
+                    },
+                    { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
+                );
+            }
+
+            state.sensorsActive = true;
+            document.getElementById('sensor-dot').className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+            document.getElementById('sensor-mode-label').textContent = 'Sensores Ativos';
+            showAlertBanner('SENSORES, ÁUDIO E TELA ATIVA ATIVADOS', 'green', 2000);
+        }
+
+        function handleOrientation(event) {
+            if (state.simulation) return;
+            let hdg = null;
+            if (typeof event.webkitCompassHeading === 'number' && !isNaN(event.webkitCompassHeading)) {
+                hdg = event.webkitCompassHeading;
+            } else if (typeof event.alpha === 'number' && !isNaN(event.alpha)) {
+                if (event.type === 'deviceorientationabsolute' || event.absolute === true || !('ondeviceorientationabsolute' in window)) {
+                    hdg = (360 - event.alpha) % 360;
+                }
+            }
+            if (hdg !== null) {
+                state.heading = normalizeDeg(Math.round(hdg));
+                renderTelemetry();
+            }
+        }
+
+        function handleGPSPosition(pos) {
+            if (state.simulation) return;
+            state.lat = pos.coords.latitude;
+            state.lon = pos.coords.longitude;
+            state.accuracyM = pos.coords.accuracy ? Math.round(pos.coords.accuracy) : null;
+            if (typeof pos.coords.speed === 'number' && !isNaN(pos.coords.speed)) {
+                state.speedKts = Math.max(0, pos.coords.speed * 1.94384);
+            }
+            document.getElementById('gps-status-dot').className = 'w-2 h-2 rounded-full bg-emerald-400';
+            document.getElementById('sensor-mode-label').textContent = 'GPS 3D OK';
+            recordTrackPointIfNeeded(state.lat, state.lon, state.speedKts / 1.94384, state.heading);
+            renderTelemetry();
+        }
+
+        function normalizeDeg(deg) { return ((deg % 360) + 360) % 360; }
+        function getCardinal(deg) {
+            const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+            return dirs[Math.round(normalizeDeg(deg) / 45) % 8];
+        }
+        function formatDD(lat, lon) {
+            if (lat === null || lon === null) return '---.----- , ---.-----';
+            return `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+        }
+        function toDDM(val, isLat) {
+            const dir = isLat ? (val >= 0 ? 'N' : 'S') : (val >= 0 ? 'E' : 'W');
+            const abs = Math.abs(val);
+            const deg = Math.floor(abs);
+            const min = (abs - deg) * 60;
+            return `${deg}°${min.toFixed(3)}'${dir}`;
+        }
+        function formatDDM(lat, lon) {
+            if (lat === null || lon === null) return "--°--.--' / ---°--.--'";
+            return `${toDDM(lat, true)} ${toDDM(lon, false)}`;
+        }
+        function calcDistanceAndBearing(lat1, lon1, lat2, lon2) {
+            const R = 6371000;
+            const toRad = d => d * Math.PI / 180;
+            const toDeg = r => r * 180 / Math.PI;
+            const dLat = toRad(lat2 - lat1);
+            const dLon = toRad(lon2 - lon1);
+            const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            const distMeters = R * c;
+            const y = Math.sin(dLon) * Math.cos(toRad(lat2));
+            const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) - Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLon);
+            const bearing = normalizeDeg(Math.round(toDeg(Math.atan2(y, x))));
+            return { distMeters, distNM: distMeters / 1852, bearing };
+        }
+        function formatTimeMMSS(sec) {
+            const s = Math.max(0, Math.floor(sec));
+            const m = Math.floor(s / 60);
+            const r = s % 60;
+            return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+        }
+
+        function updateTopTimerDisplay() {
+            const lbl = document.getElementById('top-timer-label');
+            const disp = document.getElementById('top-timer-display');
+            const box = document.getElementById('top-timer-box');
+            if (!lbl || !disp || !box) return;
+
+            if (state.stage === 4) {
+                lbl.textContent = `Timer P${state.legNumber}`;
+                disp.textContent = formatTimeMMSS(state.legRemainingSec);
+                box.className = state.legRemainingSec <= 3 && state.legRunning
+                    ? 'bg-amber-950/90 border-2 border-amber-400 rounded-xl p-2.5 text-center nv-panel flex flex-col justify-center'
+                    : 'bg-slate-950/95 border-2 border-sky-500/60 rounded-xl p-2.5 text-center nv-panel flex flex-col justify-center';
+            } else if (state.stage === 1 && state.datum) {
+                lbl.textContent = 'Deriva';
+                disp.textContent = formatTimeMMSS(state.driftRemainingSec);
+                box.className = 'bg-slate-950/95 border-2 border-amber-500/50 rounded-xl p-2.5 text-center nv-panel flex flex-col justify-center';
+            } else {
+                lbl.textContent = 'Timer';
+                disp.textContent = '--:--';
+                box.className = 'bg-slate-950/95 border-2 border-slate-800 rounded-xl p-2.5 text-center nv-panel flex flex-col justify-center';
+            }
+        }
+
+        function renderTelemetry() {
+            const hdgStr = String(state.heading).padStart(3, '0') + '°';
+            document.getElementById('heading-display').textContent = hdgStr;
+            document.getElementById('heading-cardinal').textContent = getCardinal(state.heading);
+            document.getElementById('compass-rose').style.transform = `rotate(${-state.heading}deg)`;
+
+            document.getElementById('speed-kts').textContent = state.speedKts.toFixed(1);
+            document.getElementById('gps-accuracy').textContent = state.accuracyM !== null ? `±${state.accuracyM} m` : '-- m';
+            document.getElementById('coord-dd').textContent = formatDD(state.lat, state.lon);
+            document.getElementById('coord-ddm').textContent = formatDDM(state.lat, state.lon);
+
+            updateTopTimerDisplay();
+
+            const bearingArrow = document.getElementById('bearing-arrow');
+            const targetValEl = document.getElementById('target-hdg-val');
+            const targetLblEl = document.getElementById('target-hdg-label');
+            const devPill = document.getElementById('deviation-pill');
+            const targetSpdBadge = document.getElementById('target-speed-badge');
+
+            if (state.stage === 2 && state.datum && state.lat !== null) {
+                const { distMeters, distNM, bearing } = calcDistanceAndBearing(state.lat, state.lon, state.datum.lat, state.datum.lon);
+                document.getElementById('dist-meters').textContent = `${Math.round(distMeters)} m`;
+                document.getElementById('dist-nm').textContent = `${distNM.toFixed(2)} MN`;
+                document.getElementById('bearing-to-datum').textContent = `${String(bearing).padStart(3, '0')}°`;
+
+                targetLblEl.textContent = 'Bearing Datum';
+                targetValEl.textContent = `${String(bearing).padStart(3, '0')}°`;
+                bearingArrow.style.display = 'block';
+                bearingArrow.style.transform = `rotate(${bearing - state.heading}deg)`;
+
+                const radius = parseFloat(document.getElementById('arrival-radius').value) || 25;
+                const proxBox = document.getElementById('datum-proximity-box');
+                if (distMeters <= radius) {
+                    proxBox.classList.add('alert-pulse-green');
+                    showAlertBanner('SOBRE O PONTO INICIAL (DATUM)!', 'green');
+                    if (!state.arrivedAlertTriggered) {
+                        state.arrivedAlertTriggered = true;
+                        playBeep(1200, 300, 'triangle');
+                        triggerVibrate([200, 100, 200]);
+                    }
+                } else {
+                    proxBox.classList.remove('alert-pulse-green');
+                    state.arrivedAlertTriggered = false;
+                }
+            } else if (state.stage === 4) {
+                targetLblEl.textContent = `S${state.setNumber} • P${state.legNumber}`;
+                targetValEl.textContent = `${String(state.currentTargetHdg).padStart(3, '0')}°`;
+                bearingArrow.style.display = 'block';
+                bearingArrow.style.transform = `rotate(${state.currentTargetHdg - state.heading}deg)`;
+
+                let diff = state.currentTargetHdg - state.heading;
+                if (diff > 180) diff -= 360;
+                if (diff < -180) diff += 360;
+                devPill.classList.remove('hidden', 'text-emerald-300', 'border-emerald-500/50', 'text-amber-300', 'border-amber-500/50');
+                if (Math.abs(diff) <= 5) {
+                    devPill.textContent = `NO RUMO (${String(state.currentTargetHdg).padStart(3,'0')}°)`;
+                    devPill.classList.add('text-emerald-300', 'border-emerald-500/50');
+                } else if (diff > 0) {
+                    devPill.textContent = `GUINE +${diff}° BORESTE ►`;
+                    devPill.classList.add('text-amber-300', 'border-amber-500/50');
+                } else {
+                    devPill.textContent = `◄ GUINE ${diff}° BOMBORDO`;
+                    devPill.classList.add('text-amber-300', 'border-amber-500/50');
+                }
+
+                targetSpdBadge.classList.remove('hidden');
+                targetSpdBadge.textContent = `Alvo: ${state.targetSpeedKts.toFixed(1)} kt`;
+                const spdWarn = document.getElementById('speed-warning-box');
+                const spdDiff = state.speedKts - state.targetSpeedKts;
+                if (Math.abs(spdDiff) > 0.5) {
+                    spdWarn.classList.remove('hidden');
+                    spdWarn.textContent = spdDiff < 0
+                        ? `VELOCIDADE BAIXA (${state.speedKts.toFixed(1)} kt) — ACELERE PARA ${state.targetSpeedKts.toFixed(1)} kt`
+                        : `VELOCIDADE ALTA (${state.speedKts.toFixed(1)} kt) — REDUZA PARA ${state.targetSpeedKts.toFixed(1)} kt`;
+                } else {
+                    spdWarn.classList.add('hidden');
+                }
+            } else {
+                bearingArrow.style.display = 'none';
+                devPill.classList.add('hidden');
+                targetSpdBadge.classList.add('hidden');
+                targetLblEl.textContent = 'Rumo Base';
+                targetValEl.textContent = `${String(state.initialHeading).padStart(3, '0')}°`;
+            }
+        }
+
+        function renderTrackPlot() {
+            const canvas = document.getElementById('track-plot');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            const cx = w / 2;
+            const cy = h / 2;
+            const nv = state.nightVision;
+
+            ctx.clearRect(0, 0, w, h);
+
+            ctx.fillStyle = nv ? '#0f0202' : '#020617';
+            ctx.fillRect(0, 0, w, h);
+
+            ctx.strokeStyle = nv ? '#450a0a' : '#1e293b';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(cx, cy, w * 0.42, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, w * 0.21, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(cx, 10);
+            ctx.lineTo(cx, h - 10);
+            ctx.moveTo(10, cy);
+            ctx.lineTo(w - 10, cy);
+            ctx.stroke();
+
+            ctx.fillStyle = nv ? '#ef4444' : '#94a3b8';
+            ctx.font = 'bold 16px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('N', cx, 20);
+
+            let origin = null;
+            if (state.datum) {
+                origin = { lat: state.datum.lat, lon: state.datum.lon };
+            } else if (state.trackPoints.length > 0) {
+                origin = { lat: state.trackPoints[0].lat, lon: state.trackPoints[0].lon };
+            } else if (state.lat !== null && state.lon !== null) {
+                origin = { lat: state.lat, lon: state.lon };
+            }
+
+            const scaleLabel = document.getElementById('track-plot-scale');
+            if (!origin) {
+                if (scaleLabel) scaleLabel.textContent = 'Sem pontos';
+                ctx.fillStyle = nv ? '#b91c1c' : '#64748b';
+                ctx.font = 'bold 15px Inter, sans-serif';
+                ctx.fillText('SEM TRACK', cx, cy + 5);
+                return;
+            }
+
+            const latRad = origin.lat * Math.PI / 180;
+            const toXY = (lat, lon) => ({
+                x: (lon - origin.lon) * 111320 * Math.cos(latRad),
+                y: -(lat - origin.lat) * 110540
+            });
+
+            let maxDist = 150;
+            for (const pt of state.trackPoints) {
+                const p = toXY(pt.lat, pt.lon);
+                const d = Math.hypot(p.x, p.y);
+                if (d > maxDist) maxDist = d;
+            }
+            for (const wp of state.waypoints) {
+                const p = toXY(wp.lat, wp.lon);
+                const d = Math.hypot(p.x, p.y);
+                if (d > maxDist) maxDist = d;
+            }
+            if (state.lat !== null && state.lon !== null) {
+                const p = toXY(state.lat, state.lon);
+                const d = Math.hypot(p.x, p.y);
+                if (d > maxDist) maxDist = d;
+            }
+
+            const radiusM = maxDist * 1.15;
+            const pxPerM = (w * 0.42) / radiusM;
+            if (scaleLabel) {
+                scaleLabel.textContent = radiusM >= 1000
+                    ? `Raio: ${(radiusM / 1852).toFixed(2)} MN`
+                    : `Raio: ${Math.round(radiusM)} m`;
+            }
+
+            const mapPt = (lat, lon) => {
+                const p = toXY(lat, lon);
+                return { x: cx + p.x * pxPerM, y: cy + p.y * pxPerM };
+            };
+
+            if (state.trackPoints.length > 1) {
+                ctx.strokeStyle = nv ? '#ef4444' : '#10b981';
+                ctx.lineWidth = 4;
+                ctx.lineJoin = 'round';
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                state.trackPoints.forEach((pt, i) => {
+                    const m = mapPt(pt.lat, pt.lon);
+                    if (i === 0) ctx.moveTo(m.x, m.y);
+                    else ctx.lineTo(m.x, m.y);
+                });
+                ctx.stroke();
+            }
+
+            for (const wp of state.waypoints) {
+                const m = mapPt(wp.lat, wp.lon);
+                ctx.fillStyle = nv ? '#fecaca' : '#38bdf8';
+                ctx.beginPath();
+                ctx.arc(m.x, m.y, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            if (state.datum) {
+                const d = mapPt(state.datum.lat, state.datum.lon);
+                ctx.fillStyle = '#ef4444';
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(d.x, d.y, 6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            }
+
+            if (state.lat !== null && state.lon !== null) {
+                const cur = mapPt(state.lat, state.lon);
+                ctx.fillStyle = '#f59e0b';
+                ctx.strokeStyle = '#020617';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(cur.x, cur.y, 6.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            }
+        }
+
+        function goToStage(num) {
+            state.stage = num;
+            if (num !== 4) {
+                if (state.legTimerId) {
+                    clearInterval(state.legTimerId);
+                    state.legTimerId = null;
+                }
+                state.legRunning = false;
+                document.body.classList.remove('alert-flash-amber', 'alert-flash-red');
+            }
+            hideAlertBanner();
+            updateStageUI();
+            renderTelemetry();
+        }
+
+        function updateStageUI() {
+            for (let i = 1; i <= 5; i++) {
+                const panel = document.getElementById(`stage-${i}`);
+                const btn = document.getElementById(`step-btn-${i}`);
+                if (i === state.stage) {
+                    panel.classList.remove('hidden');
+                    btn.className = 'step-pill py-2 rounded-lg text-xs font-black uppercase tracking-wide bg-sky-600 text-white shadow transition';
+                } else {
+                    panel.classList.add('hidden');
+                    btn.className = 'step-pill py-2 rounded-lg text-xs font-bold uppercase tracking-wide text-slate-300 hover:text-white transition';
+                }
+            }
+
+            if (state.stage === 4) {
+                renderTrackPlot();
+            }
+            if (state.stage === 5) {
+                document.getElementById('summary-set-num').textContent = `${state.setNumber}/${TOTAL_SEQUENTIAL_SETS}`;
+                document.getElementById('summary-hdg').textContent = `${String(state.initialHeading).padStart(3,'0')}°`;
+                document.getElementById('summary-time').textContent = formatTimeMMSS(state.legDurationSec);
+                document.getElementById('next-leg-time').textContent = formatTimeMMSS(state.legDurationSec);
+                document.getElementById('next-target-speed').textContent = `${state.targetSpeedKts.toFixed(1)} kt`;
+            }
+            updateTopTimerDisplay();
+        }
+
+        function adjustDriftTime(deltaSec) {
+            state.driftDurationSec = Math.max(30, state.driftDurationSec + deltaSec);
+            document.getElementById('drift-minutes-input').value = (state.driftDurationSec / 60).toFixed(1);
+            if (!state.driftRunning) {
+                state.driftRemainingSec = state.driftDurationSec;
+            }
+            updateTopTimerDisplay();
+        }
+        function setDriftTimeFromInput() {
+            const mins = parseFloat(document.getElementById('drift-minutes-input').value) || 2;
+            state.driftDurationSec = Math.max(30, Math.round(mins * 60));
+            if (!state.driftRunning) {
+                state.driftRemainingSec = state.driftDurationSec;
+            }
+            updateTopTimerDisplay();
+        }
+        function markDatum() {
+            ensureAudio();
+            if (state.lat === null || state.lon === null) {
+                state.lat = -27.59540;
+                state.lon = -48.54800;
+                showAlertBanner('SEM GPS — DATUM SIMULADO MARCADO', 'amber', 2500);
+            } else {
+                showAlertBanner('BOIA (DATUM) MARCADA • GRAVANDO TRAJETO', 'green', 2500);
+            }
+            state.datum = { lat: state.lat, lon: state.lon, timestamp: new Date().toLocaleTimeString('pt-BR') };
+            document.getElementById('datum-info-card').classList.remove('hidden');
+            document.getElementById('datum-timestamp').textContent = state.datum.timestamp;
+            document.getElementById('datum-coords-saved').textContent = `${formatDD(state.datum.lat, state.datum.lon)} (${formatDDM(state.datum.lat, state.datum.lon)})`;
+            addWaypoint(state.datum.lat, state.datum.lon, 'Datum - Boia', `Lançamento da boia às ${state.datum.timestamp}`);
+
+            const autoRec = document.getElementById('auto-record-datum');
+            if (autoRec) autoRec.checked = true;
+            if (!state.recordingTrack) toggleTrackRecording(true);
+            recordTrackPointIfNeeded(state.datum.lat, state.datum.lon, state.speedKts / 1.94384, state.heading, true);
+
+            playBeep(900, 200);
+            triggerVibrate(150);
+            state.driftRemainingSec = state.driftDurationSec;
+            startDriftTimer();
+            renderTelemetry();
+        }
+        function startDriftTimer() {
+            if (state.driftTimerId) clearInterval(state.driftTimerId);
+            state.driftRunning = true;
+            document.getElementById('btn-drift-toggle').textContent = 'Pausar';
+            updateTopTimerDisplay();
+            state.driftTimerId = setInterval(() => {
+                if (!state.driftRunning) return;
+                state.driftRemainingSec--;
+                updateTopTimerDisplay();
+                if (state.driftRemainingSec <= 0) {
+                    clearInterval(state.driftTimerId);
+                    state.driftRunning = false;
+                    document.getElementById('btn-drift-toggle').textContent = 'Concluído';
+                    playBeep(1000, 600, 'triangle');
+                    triggerVibrate([300, 150, 300]);
+                    showAlertBanner('ESPERA DE DERIVA CONCLUÍDA! VÁ PARA ETAPA 2', 'green', 5000);
+                }
+            }, 1000);
+        }
+        function toggleDriftTimer() {
+            state.driftRunning = !state.driftRunning;
+            document.getElementById('btn-drift-toggle').textContent = state.driftRunning ? 'Pausar' : 'Retomar';
+        }
+
+        function lockInitialHeading() {
+            state.initialHeading = state.heading;
+            playBeep(780, 120);
+            triggerVibrate(80);
+            updateSetupDisplays();
+            renderTelemetry();
+        }
+        function adjustLockedHeading(delta) {
+            state.initialHeading = normalizeDeg(state.initialHeading + delta);
+            updateSetupDisplays();
+            renderTelemetry();
+        }
+        function recordTargetSpeed() {
+            state.targetSpeedKts = Math.max(0.5, Math.round(state.speedKts * 2) / 2);
+            playBeep(780, 120);
+            updateSetupDisplays();
+        }
+        function adjustTargetSpeed(delta) {
+            state.targetSpeedKts = Math.max(0.5, Math.round((state.targetSpeedKts + delta) * 2) / 2);
+            updateSetupDisplays();
+        }
+        function setTurnDirection(dir) {
+            state.turnDirection = dir;
+            const stbd = document.getElementById('btn-dir-stbd');
+            const port = document.getElementById('btn-dir-port');
+            if (dir === 1) {
+                stbd.className = 'py-2 rounded-lg text-xs font-extrabold bg-sky-600 text-white border border-sky-400';
+                port.className = 'py-2 rounded-lg text-xs font-extrabold bg-slate-800 text-slate-300 border border-slate-700';
+            } else {
+                port.className = 'py-2 rounded-lg text-xs font-extrabold bg-sky-600 text-white border border-sky-400';
+                stbd.className = 'py-2 rounded-lg text-xs font-extrabold bg-slate-800 text-slate-300 border border-slate-700';
+            }
+            updateSetupDisplays();
+            if (state.stage === 4) updateLegExecutionUI();
+        }
+        function adjustLegDuration(deltaSec) {
+            state.legDurationSec = Math.max(15, state.legDurationSec + deltaSec);
+            updateSetupDisplays();
+        }
+        function updateSetupDisplays() {
+            document.getElementById('locked-hdg-display').textContent = `${String(state.initialHeading).padStart(3,'0')}°`;
+            document.getElementById('setup-target-speed').textContent = state.targetSpeedKts.toFixed(1);
+            document.getElementById('setup-leg-time').textContent = formatTimeMMSS(state.legDurationSec);
+            document.getElementById('next-leg-time').textContent = formatTimeMMSS(state.legDurationSec);
+            document.getElementById('next-target-speed').textContent = `${state.targetSpeedKts.toFixed(1)} kt`;
+        }
+
+        function startSectorExecution() {
+            ensureAudio();
+            state.setNumber = 1;
+            state.legNumber = 1;
+            state.currentTargetHdg = state.initialHeading;
+            state.legRemainingSec = state.legDurationSec;
+            state.legRunning = true;
+            if (state.lat !== null && state.lon !== null) {
+                addWaypoint(state.lat, state.lon, 'S1-P1', `Início Setor 1 Pernada 1 (${String(state.currentTargetHdg).padStart(3,'0')}°)`);
+            }
+            goToStage(4);
+            updateLegExecutionUI();
+            startLegTimer();
+            playBeep(880, 180);
+            triggerVibrate(120);
+        }
+
+        function updateLegExecutionUI() {
+            document.getElementById('exec-set-label').textContent = `Setor ${state.setNumber} de ${TOTAL_SEQUENTIAL_SETS} • Sequência Automática`;
+            document.getElementById('exec-leg-title').textContent = `PERNADA ${state.legNumber} DE 3`;
+            updateTopTimerDisplay();
+
+            const nextTurnDeg = state.turnDirection * 120;
+            const sign = state.turnDirection === 1 ? '+' : '';
+            if (state.legNumber < 3) {
+                const nextHdg = normalizeDeg(state.currentTargetHdg + nextTurnDeg);
+                document.getElementById('next-turn-preview').textContent = `Próxima guinada: ${sign}${nextTurnDeg}° → Rumo ${String(nextHdg).padStart(3,'0')}°`;
+            } else if (state.setNumber < TOTAL_SEQUENTIAL_SETS) {
+                document.getElementById('next-turn-preview').textContent = `Ao zerar: Setor ${state.setNumber + 1} automático → Rumo ${String(state.initialHeading).padStart(3,'0')}°`;
+            } else {
+                document.getElementById('next-turn-preview').textContent = `Ao zerar: Fim dos 3 setores (Etapa 5)`;
+            }
+
+            renderTrackPlot();
+        }
+
+        function startLegTimer() {
+            if (state.legTimerId) clearInterval(state.legTimerId);
+            document.getElementById('btn-leg-pause').textContent = 'Pausar';
+
+            state.legTimerId = setInterval(() => {
+                if (!state.legRunning) return;
+                state.legRemainingSec--;
+                updateTopTimerDisplay();
+
+                if (state.legRemainingSec > 0 && state.legRemainingSec <= 3) {
+                    const freq = state.legRemainingSec === 1 ? 1300 : (state.legRemainingSec === 2 ? 1050 : 880);
+                    playBeep(freq, 220, 'square', 0.35);
+                    triggerVibrate(200);
+                    document.body.classList.add('alert-flash-amber');
+                    showAlertBanner(`ATENÇÃO: GUINADA EM ${state.legRemainingSec}...`, 'amber');
+                } else if (state.legRemainingSec <= 0) {
+                    document.body.classList.remove('alert-flash-amber');
+                    document.body.classList.add('alert-flash-red');
+                    playBeep(1500, 650, 'sawtooth', 0.35);
+                    triggerVibrate([350, 100, 350]);
+                    setTimeout(() => document.body.classList.remove('alert-flash-red'), 1500);
+                    advanceLegOrFinish();
+                }
+            }, 1000);
+        }
+
+        function toggleLegPause() {
+            state.legRunning = !state.legRunning;
+            document.getElementById('btn-leg-pause').textContent = state.legRunning ? 'Pausar' : 'Retomar';
+        }
+
+        function advanceLegOrFinish() {
+            if (state.legTimerId) {
+                clearInterval(state.legTimerId);
+                state.legTimerId = null;
+            }
+            if (state.legNumber < 3) {
+                state.legNumber++;
+                state.currentTargetHdg = normalizeDeg(state.currentTargetHdg + (state.turnDirection * 120));
+                state.legRemainingSec = state.legDurationSec;
+                if (state.lat !== null && state.lon !== null) {
+                    addWaypoint(state.lat, state.lon, `S${state.setNumber}-P${state.legNumber}`, `Setor ${state.setNumber} Pernada ${state.legNumber} (${String(state.currentTargetHdg).padStart(3,'0')}°)`);
+                }
+                showAlertBanner(`GUINE PARA ${String(state.currentTargetHdg).padStart(3,'0')}°!`, 'red', 3500);
+                updateLegExecutionUI();
+                renderTelemetry();
+                startLegTimer();
+            } else if (state.setNumber < TOTAL_SEQUENTIAL_SETS) {
+                state.setNumber++;
+                state.legNumber = 1;
+                state.currentTargetHdg = state.initialHeading;
+                state.legRemainingSec = state.legDurationSec;
+                if (state.lat !== null && state.lon !== null) {
+                    addWaypoint(state.lat, state.lon, `S${state.setNumber}-P1`, `Início Setor ${state.setNumber} (${String(state.currentTargetHdg).padStart(3,'0')}°)`);
+                }
+                showAlertBanner(`SETOR ${state.setNumber} INICIADO — RUMO ${String(state.currentTargetHdg).padStart(3,'0')}°`, 'amber', 3500);
+                updateLegExecutionUI();
+                renderTelemetry();
+                startLegTimer();
+            } else {
+                state.legRunning = false;
+                goToStage(5);
+                showAlertBanner('3 SETORES CONCLUÍDOS!', 'green', 5000);
+            }
+        }
+
+        function startNewSectorSet() {
+            const offset = parseInt(document.getElementById('set-offset-select').value, 10) || 0;
+            state.initialHeading = normalizeDeg(state.initialHeading + offset);
+            state.setNumber = 1;
+            state.legNumber = 1;
+            state.currentTargetHdg = state.initialHeading;
+            state.legRemainingSec = state.legDurationSec;
+            state.legRunning = true;
+            if (state.lat !== null && state.lon !== null) {
+                addWaypoint(state.lat, state.lon, 'S1-P1', `Novo Ciclo Setor 1 (${String(state.currentTargetHdg).padStart(3,'0')}°)`);
+            }
+            updateSetupDisplays();
+            goToStage(4);
+            updateLegExecutionUI();
+            startLegTimer();
+            playBeep(950, 220);
+        }
+
+        function toggleSimulation() {
+            state.simulation = document.getElementById('sim-toggle').checked;
+            const controls = document.getElementById('sim-controls');
+            if (state.simulation) {
+                controls.classList.remove('hidden');
+                if (state.lat === null) { state.lat = -27.59620; state.lon = -48.54880; }
+                state.accuracyM = 4;
+                document.getElementById('gps-status-dot').className = 'w-2 h-2 rounded-full bg-purple-400';
+                document.getElementById('sensor-mode-label').textContent = 'SIMULAÇÃO ATIVA';
+                updateSimValues();
+            } else {
+                controls.classList.add('hidden');
+                document.getElementById('sensor-mode-label').textContent = state.sensorsActive ? 'GPS Ativo' : 'Aguardando GPS';
+            }
+        }
+        function updateSimValues() {
+            if (!state.simulation) return;
+            state.heading = parseInt(document.getElementById('sim-hdg-slider').value, 10);
+            state.speedKts = parseFloat(document.getElementById('sim-spd-slider').value);
+            document.getElementById('sim-hdg-val').textContent = `${String(state.heading).padStart(3,'0')}°`;
+            document.getElementById('sim-spd-val').textContent = `${state.speedKts.toFixed(1)} kts`;
+            if (state.lat !== null && state.lon !== null) {
+                recordTrackPointIfNeeded(state.lat, state.lon, state.speedKts / 1.94384, state.heading);
+            }
+            renderTelemetry();
+        }
+        function simulateMoveCloserToDatum() {
+            if (!state.datum) markDatum();
+            state.lat = state.datum.lat + 0.00005;
+            state.lon = state.datum.lon + 0.00005;
+            recordTrackPointIfNeeded(state.lat, state.lon, state.speedKts / 1.94384, state.heading, true);
+            renderTelemetry();
+        }
+        function simulateJumpTo3Sec() {
+            if (state.stage !== 4) startSectorExecution();
+            state.legRemainingSec = 4;
+            updateTopTimerDisplay();
+        }
+
+        function toggleNightVision() {
+            state.nightVision = !state.nightVision;
+            document.body.classList.toggle('night-vision', state.nightVision);
+            renderTrackPlot();
+        }
+        function openResetModal() { document.getElementById('reset-modal').classList.remove('hidden'); }
+        function closeResetModal() { document.getElementById('reset-modal').classList.add('hidden'); }
+        function confirmFullReset() {
+            if (state.driftTimerId) clearInterval(state.driftTimerId);
+            if (state.legTimerId) clearInterval(state.legTimerId);
+            state.datum = null;
+            state.driftRunning = false;
+            state.legRunning = false;
+            state.setNumber = 1;
+            state.legNumber = 1;
+            state.driftRemainingSec = state.driftDurationSec;
+            state.legRemainingSec = state.legDurationSec;
+            document.getElementById('datum-info-card').classList.add('hidden');
+            closeResetModal();
+            goToStage(1);
+        }
+
+        function toggleTrackRecording(forceState) {
+            state.recordingTrack = typeof forceState === 'boolean' ? forceState : !state.recordingTrack;
+            const dot = document.getElementById('trk-status-dot');
+            const text = document.getElementById('trk-status-text');
+            const label = document.getElementById('btn-trk-label');
+            const btn = document.getElementById('btn-trk-toggle');
+            if (state.recordingTrack) {
+                dot.className = 'w-3 h-3 rounded-full bg-red-500 animate-pulse shrink-0';
+                text.textContent = 'Gravando Trajeto';
+                text.className = 'text-xs font-black uppercase tracking-wide text-red-400 nv-accent';
+                label.textContent = 'Pausar Gravação';
+                btn.className = 'col-span-5 py-2.5 px-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-200 font-extrabold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 nv-btn-primary';
+                if (state.lat !== null && state.lon !== null) {
+                    recordTrackPointIfNeeded(state.lat, state.lon, state.speedKts / 1.94384, state.heading, true);
+                }
+                showAlertBanner('GRAVAÇÃO DE TRAJETO (GPX) INICIADA', 'green', 2000);
+            } else {
+                dot.className = 'w-3 h-3 rounded-full bg-slate-600 shrink-0';
+                text.textContent = 'Tracklog Pausado';
+                text.className = 'text-xs font-black uppercase tracking-wide text-slate-200 nv-accent';
+                label.textContent = 'Gravar Trajeto';
+                btn.className = 'col-span-5 py-2.5 px-2 rounded-xl bg-red-600/20 hover:bg-red-600/30 border border-red-500/50 text-red-200 font-extrabold text-xs flex items-center justify-center gap-1.5 transition active:scale-95 nv-btn-primary';
+            }
+            updateTrackCountsUI();
+        }
+        function recordTrackPointIfNeeded(lat, lon, speedMs, heading, force = false) {
+            if (!state.recordingTrack || lat === null || lon === null) return;
+            const now = Date.now();
+            if (!force) {
+                const elapsedMs = now - state.lastTrackTimeMs;
+                if (elapsedMs < 2000) return;
+                if (state.lastTrackLat !== null && state.lastTrackLon !== null) {
+                    const { distMeters } = calcDistanceAndBearing(state.lastTrackLat, state.lastTrackLon, lat, lon);
+                    if (distMeters < 1.5 && elapsedMs < 10000) return;
+                }
+            }
+            state.trackPoints.push({ lat, lon, time: new Date(now).toISOString(), speedMs: typeof speedMs === 'number' && !isNaN(speedMs) ? speedMs : 0, heading: heading || 0 });
+            state.lastTrackTimeMs = now;
+            state.lastTrackLat = lat;
+            state.lastTrackLon = lon;
+            updateTrackCountsUI();
+            renderTrackPlot();
+        }
+        function addWaypoint(lat, lon, name, desc) {
+            if (lat === null || lon === null) return;
+            state.waypoints.push({ lat, lon, time: new Date().toISOString(), name, desc });
+            updateTrackCountsUI();
+            renderTrackPlot();
+        }
+        function updateTrackCountsUI() {
+            const ptsEl = document.getElementById('trk-points-count');
+            const wptEl = document.getElementById('trk-wpt-count');
+            if (ptsEl) ptsEl.textContent = state.trackPoints.length;
+            if (wptEl) wptEl.textContent = state.waypoints.length;
+        }
+        function escapeXml(str) {
+            return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+        }
+        function exportGPX() {
+            if (state.trackPoints.length === 0 && state.waypoints.length === 0) {
+                showAlertBanner('NENHUM PONTO OU WAYPOINT GRAVADO AINDA', 'amber', 2500);
+                return;
+            }
+            const now = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            const fileName = `SAR-Setor-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}.gpx`;
+
+            let gpx = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="SAR Setor - Navegacao Maritima" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata>
+    <name>Busca em Setor SAR</name>
+    <time>${now.toISOString()}</time>
+  </metadata>
+`;
+            for (const wpt of state.waypoints) {
+                gpx += `  <wpt lat="${wpt.lat.toFixed(6)}" lon="${wpt.lon.toFixed(6)}">
+    <time>${wpt.time}</time>
+    <name>${escapeXml(wpt.name)}</name>
+    <desc>${escapeXml(wpt.desc)}</desc>
+  </wpt>
+`;
+            }
+            if (state.trackPoints.length > 0) {
+                gpx += `  <trk>
+    <name>SAR Setor ${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}</name>
+    <trkseg>
+`;
+                for (const pt of state.trackPoints) {
+                    gpx += `      <trkpt lat="${pt.lat.toFixed(6)}" lon="${pt.lon.toFixed(6)}">
+        <time>${pt.time}</time>
+        <speed>${pt.speedMs.toFixed(2)}</speed>
+      </trkpt>
+`;
+                }
+                gpx += `    </trkseg>
+  </trk>
+`;
+            }
+            gpx += `</gpx>`;
+
+            const blob = new Blob([gpx], { type: 'application/gpx+xml;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            playBeep(1000, 180);
+            showAlertBanner(`GPX EXPORTADO: ${fileName}`, 'green', 3000);
+        }
+        function openClearTrackModal() { document.getElementById('clear-track-modal').classList.remove('hidden'); }
+        function closeClearTrackModal() { document.getElementById('clear-track-modal').classList.add('hidden'); }
+        function confirmClearTrack() {
+            state.trackPoints = [];
+            state.waypoints = [];
+            state.lastTrackTimeMs = 0;
+            state.lastTrackLat = null;
+            state.lastTrackLon = null;
+            updateTrackCountsUI();
+            renderTrackPlot();
+            closeClearTrackModal();
+            showAlertBanner('TRAJETO E WAYPOINTS LIMPOS', 'amber', 2000);
+        }
+    </script>
+</body>
+</html>
