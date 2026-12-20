@@ -1304,8 +1304,11 @@
                 startLegTimer();
             } else {
                 state.legRunning = false;
+                if (state.recordingTrack) {
+                    toggleTrackRecording(false);
+                }
                 goToStage(5);
-                showAlertBanner('3 SETORES CONCLUÍDOS!', 'green', 5000);
+                showAlertBanner('3 SETORES CONCLUÍDOS • TRAJETO PAUSADO', 'green', 5000);
             }
         }
 
@@ -1317,6 +1320,9 @@
             state.currentTargetHdg = state.initialHeading;
             state.legRemainingSec = state.legDurationSec;
             state.legRunning = true;
+            if (!state.recordingTrack) {
+                toggleTrackRecording(true);
+            }
             if (state.lat !== null && state.lon !== null) {
                 addWaypoint(state.lat, state.lon, 'S1-P1', `Novo Ciclo Setor 1 (${String(state.currentTargetHdg).padStart(3,'0')}°)`);
             }
