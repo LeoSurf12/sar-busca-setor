@@ -412,7 +412,6 @@
                     <span id="exec-set-label" class="text-xs font-extrabold uppercase tracking-widest text-emerald-400 nv-sub">Setor 1 de 3 • Sequência Automática</span>
                     <h2 id="exec-leg-title" class="text-2xl font-black text-white nv-accent">PERNADA 1 DE 3</h2>
                 </div>
-                <!-- Plot ao vivo do Tracklog (Canvas offline centrado no Datum) -->
                 <div class="flex flex-col items-center shrink-0">
                     <canvas id="track-plot" width="220" height="220" class="w-28 h-28 bg-slate-950 rounded-xl border border-slate-800 nv-panel"></canvas>
                     <span id="track-plot-scale" class="text-[10px] font-mono-num text-slate-400 nv-sub mt-0.5">Raio: 150 m</span>
@@ -611,7 +610,8 @@
             lastTrackLon: null,
 
             audioCtx: null,
-            watchId: null
+            watchId: null,
+            wakeLock: null
         };
 
         window.onload = function() {
@@ -645,6 +645,23 @@
                 state.audioCtx.resume();
             }
         }
+
+        async function requestScreenWakeLock() {
+            try {
+                if (!('wakeLock' in navigator)) return;
+                if (state.wakeLock) return;
+                state.wakeLock = await navigator.wakeLock.request('screen');
+                state.wakeLock.addEventListener('release', () => {
+                    state.wakeLock = null;
+                });
+            } catch (e) {}
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && state.sensorsActive) {
+                requestScreenWakeLock();
+            }
+        });
 
         function playBeep(freq = 880, durationMs = 180, type = 'sine', volume = 0.25) {
             try {
@@ -689,6 +706,7 @@
 
         async function enableSensorsAndAudio() {
             ensureAudio();
+            requestScreenWakeLock();
             playBeep(660, 120);
 
             if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
@@ -718,7 +736,7 @@
             state.sensorsActive = true;
             document.getElementById('sensor-dot').className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
             document.getElementById('sensor-mode-label').textContent = 'Sensores Ativos';
-            showAlertBanner('SENSORES E ÁUDIO ATIVADOS', 'green', 2000);
+            showAlertBanner('SENSORES, ÁUDIO E TELA ATIVA ATIVADOS', 'green', 2000);
         }
 
         function handleOrientation(event) {
@@ -876,9 +894,6 @@
             }
         }
 
-        // ============================================================
-        // PLOT AO VIVO DO TRACKLOG (CANVAS OFFLINE)
-        // ============================================================
         function renderTrackPlot() {
             const canvas = document.getElementById('track-plot');
             if (!canvas) return;
@@ -891,7 +906,6 @@
 
             ctx.clearRect(0, 0, w, h);
 
-            // Fundo e grade radar
             ctx.fillStyle = nv ? '#0f0202' : '#020617';
             ctx.fillRect(0, 0, w, h);
 
@@ -905,7 +919,6 @@
             ctx.arc(cx, cy, w * 0.21, 0, Math.PI * 2);
             ctx.stroke();
 
-            // Eixos N/S e L/O
             ctx.beginPath();
             ctx.moveTo(cx, 10);
             ctx.lineTo(cx, h - 10);
@@ -913,13 +926,11 @@
             ctx.lineTo(w - 10, cy);
             ctx.stroke();
 
-            // Rótulo Norte
             ctx.fillStyle = nv ? '#ef4444' : '#94a3b8';
             ctx.font = 'bold 16px Inter, sans-serif';
             ctx.textAlign = 'center';
             ctx.fillText('N', cx, 20);
 
-            // Origem: Datum ou primeiro ponto do track
             let origin = null;
             if (state.datum) {
                 origin = { lat: state.datum.lat, lon: state.datum.lon };
@@ -944,7 +955,6 @@
                 y: -(lat - origin.lat) * 110540
             });
 
-            // Auto-escala segura (mínimo 150 m)
             let maxDist = 150;
             for (const pt of state.trackPoints) {
                 const p = toXY(pt.lat, pt.lon);
@@ -975,7 +985,6 @@
                 return { x: cx + p.x * pxPerM, y: cy + p.y * pxPerM };
             };
 
-            // Linha do track
             if (state.trackPoints.length > 1) {
                 ctx.strokeStyle = nv ? '#ef4444' : '#10b981';
                 ctx.lineWidth = 4;
@@ -990,7 +999,6 @@
                 ctx.stroke();
             }
 
-            // Waypoints
             for (const wp of state.waypoints) {
                 const m = mapPt(wp.lat, wp.lon);
                 ctx.fillStyle = nv ? '#fecaca' : '#38bdf8';
@@ -999,7 +1007,6 @@
                 ctx.fill();
             }
 
-            // Datum central
             if (state.datum) {
                 const d = mapPt(state.datum.lat, state.datum.lon);
                 ctx.fillStyle = '#ef4444';
@@ -1011,7 +1018,6 @@
                 ctx.stroke();
             }
 
-            // Posição atual
             if (state.lat !== null && state.lon !== null) {
                 const cur = mapPt(state.lat, state.lon);
                 ctx.fillStyle = '#f59e0b';
