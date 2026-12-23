@@ -301,7 +301,7 @@
             </div>
 
             <p class="text-sm text-slate-300 nv-sub leading-relaxed">
-                Trave o rumo inicial e a velocidade. Os <strong>3 setores (9 pernadas)</strong> rodarão em sequência automática repetindo os mesmos rumos.
+                Trave o rumo inicial e a velocidade. As <strong>9 pernadas (3 setores)</strong> seguem o padrão da Fig 5 IMRF, repetindo os rumos: <strong>3=4=8</strong>, <strong>5=1=9</strong> e <strong>6=7</strong>.
             </p>
 
             <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 flex flex-col gap-2 nv-panel">
@@ -353,18 +353,35 @@
                 </div>
             </div>
 
+            <!-- Resumo dos 3 rumos calculados (Padrão Fig 5 IMRF) -->
+            <div id="setup-hdg-preview" class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs font-mono-num grid grid-cols-3 gap-1.5 text-center nv-panel">
+                <div class="bg-slate-900 rounded-lg py-1.5 px-1 border border-slate-800">
+                    <span class="block text-[10px] text-slate-400 font-sans font-bold uppercase">1 • 5 • 9</span>
+                    <span id="prev-grp-b" class="text-sm font-black text-amber-300">000°</span>
+                </div>
+                <div class="bg-slate-900 rounded-lg py-1.5 px-1 border border-slate-800">
+                    <span class="block text-[10px] text-slate-400 font-sans font-bold uppercase">2 • 6 • 7</span>
+                    <span id="prev-grp-c" class="text-sm font-black text-sky-300">120°</span>
+                </div>
+                <div class="bg-slate-900 rounded-lg py-1.5 px-1 border border-slate-800">
+                    <span class="block text-[10px] text-slate-400 font-sans font-bold uppercase">3 • 4 • 8</span>
+                    <span id="prev-grp-a" class="text-sm font-black text-emerald-300">240°</span>
+                </div>
+            </div>
+
             <button onclick="startSectorExecution()" class="w-full py-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-black text-base tracking-wide shadow-lg shadow-emerald-500/20 transition nv-btn-primary">
                 INICIAR 3 SETORES SEQUENCIAIS →
             </button>
             <button onclick="goToStage(2)" class="text-sm text-slate-300 hover:text-white font-semibold py-1">← Voltar para Etapa 2</button>
         </section>
 
-        <!-- ETAPA 4: EXECUÇÃO SEQUENCIAL (SETORES 1, 2 E 3) -->
+        <!-- ETAPA 4: EXECUÇÃO SEQUENCIAL (SETORES 1, 2 E 3 - PERNADAS 1 A 9) -->
         <section id="stage-4" class="stage-panel hidden bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl nv-panel flex flex-col gap-3">
             <div class="flex items-center justify-between gap-2">
                 <div>
-                    <span id="exec-set-label" class="text-xs font-extrabold uppercase tracking-widest text-emerald-400 nv-sub">Setor 1 de 3 • Sequência Automática</span>
-                    <h2 id="exec-leg-title" class="text-2xl font-black text-white nv-accent">PERNADA 1 DE 3</h2>
+                    <span id="exec-set-label" class="text-xs font-extrabold uppercase tracking-widest text-emerald-400 nv-sub">Setor 1 de 3 • Fig 5 IMRF</span>
+                    <h2 id="exec-leg-title" class="text-2xl font-black text-white nv-accent">PERNADA 1 DE 9</h2>
+                    <span id="exec-leg-repeat-info" class="block text-xs font-bold text-slate-300 nv-sub mt-0.5">Grupo: 1 • 5 • 9</span>
                 </div>
                 <div class="flex flex-col items-center shrink-0">
                     <canvas id="track-plot" width="220" height="220" class="w-28 h-28 bg-slate-950 rounded-xl border border-slate-800 nv-panel"></canvas>
@@ -374,7 +391,7 @@
 
             <div id="leg-timer-box" class="bg-slate-950 border-2 border-slate-800 rounded-2xl py-3 px-3 text-center transition-all nv-panel">
                 <div id="next-turn-preview" class="text-base font-extrabold text-amber-300 nv-sub font-mono-num">
-                    Próxima guinada: +120° → Rumo 120°
+                    Próxima pernada (2): +120° → Rumo 120°
                 </div>
             </div>
 
@@ -402,7 +419,7 @@
                     Ciclo Sequencial Concluído
                 </span>
                 <h2 class="text-2xl font-black text-white nv-accent">BUSCA EM SETOR FINALIZADA</h2>
-                <p class="text-sm text-slate-300 nv-sub mt-1">Os 3 setores (9 pernadas) repetiram os rumos base sem acréscimo de 30°.</p>
+                <p class="text-sm text-slate-300 nv-sub mt-1">As 9 pernadas seguiram o padrão Fig 5 (3=4=8, 5=1=9 e 6=7).</p>
             </div>
 
             <div class="grid grid-cols-3 gap-2 bg-slate-950 border border-slate-800 rounded-xl p-3 text-center nv-panel">
@@ -442,7 +459,7 @@
                 </div>
 
                 <div class="flex items-center justify-between">
-                    <span class="text-sm text-slate-300">Defasagem Entre Setores:</span>
+                    <span class="text-sm text-slate-300">Defasagem Entre Ciclos:</span>
                     <select id="set-offset-select" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm font-bold font-mono-num text-white nv-panel">
                         <option value="0" selected>0° (Manter rumos base)</option>
                         <option value="30">+30° (IAMSAR)</option>
@@ -568,6 +585,36 @@
 
     <script>
         const TOTAL_SEQUENTIAL_SETS = 3;
+        const TOTAL_LEGS = 9;
+
+        // Sequência de offsets (em múltiplos de 120°) baseada na Fig 5 (IMRF):
+        // Pernada 1: 0°   (Grupo B: 1, 5, 9)
+        // Pernada 2: 120° (Grupo C: 2, 6, 7)
+        // Pernada 3: 240° (Grupo A: 3, 4, 8)
+        // Pernada 4: 240° (repete 3)
+        // Pernada 5: 0°   (repete 1)
+        // Pernada 6: 120° (repete 2)
+        // Pernada 7: 120° (repete 6)
+        // Pernada 8: 240° (repete 3 e 4)
+        // Pernada 9: 0°   (repete 1 e 5)
+        const LEG_HEADING_OFFSETS = [0, 120, 240, 240, 0, 120, 120, 240, 0];
+
+        const LEG_GROUP_LABELS = [
+            '1 • 5 • 9', // P1
+            '2 • 6 • 7', // P2
+            '3 • 4 • 8', // P3
+            '3 • 4 • 8', // P4
+            '1 • 5 • 9', // P5
+            '2 • 6 • 7', // P6
+            '2 • 6 • 7', // P7
+            '3 • 4 • 8', // P8
+            '1 • 5 • 9'  // P9
+        ];
+
+        function getLegHeading(legIdx1Based) {
+            const offset = LEG_HEADING_OFFSETS[legIdx1Based - 1] || 0;
+            return normalizeDeg(state.initialHeading + (state.turnDirection * offset));
+        }
 
         const state = {
             stage: 1,
@@ -590,10 +637,11 @@
             arrivedAlertTriggered: false,
 
             setNumber: 1,
-            legNumber: 1,
+            legNumber: 1,        // 1 a 3 dentro do setor atual
+            globalLegNumber: 1,  // 1 a 9 (sequência Fig 5 IMRF)
             initialHeading: 0,
             currentTargetHdg: 0,
-            turnDirection: 1,
+            turnDirection: 1,    // 1 = BE (+120°), -1 = BB (-120°)
             targetSpeedKts: 6.0,
             legDurationSec: 60,
             legRemainingSec: 60,
@@ -815,7 +863,7 @@
             if (!lbl || !disp || !box) return;
 
             if (state.stage === 4) {
-                lbl.textContent = `Timer P${state.legNumber}`;
+                lbl.textContent = `Timer P${state.globalLegNumber}`;
                 disp.textContent = formatTimeMMSS(state.legRemainingSec);
                 box.className = state.legRemainingSec <= 3 && state.legRunning
                     ? 'bg-amber-950/90 border-2 border-amber-400 rounded-xl p-2.5 text-center nv-panel flex flex-col justify-center'
@@ -876,7 +924,7 @@
                     state.arrivedAlertTriggered = false;
                 }
             } else if (state.stage === 4) {
-                targetLblEl.textContent = `S${state.setNumber} • P${state.legNumber}`;
+                targetLblEl.textContent = `S${state.setNumber} • P${state.globalLegNumber}`;
                 targetValEl.textContent = `${String(state.currentTargetHdg).padStart(3, '0')}°`;
                 bearingArrow.style.display = 'block';
                 bearingArrow.style.transform = `rotate(${state.currentTargetHdg - state.heading}deg)`;
@@ -1205,17 +1253,27 @@
             document.getElementById('setup-leg-time').textContent = formatTimeMMSS(state.legDurationSec);
             document.getElementById('next-leg-time').textContent = formatTimeMMSS(state.legDurationSec);
             document.getElementById('next-target-speed').textContent = `${state.targetSpeedKts.toFixed(1)} kt`;
+
+            const hB = document.getElementById('prev-grp-b');
+            const hC = document.getElementById('prev-grp-c');
+            const hA = document.getElementById('prev-grp-a');
+            if (hB && hC && hA) {
+                hB.textContent = `${String(getLegHeading(1)).padStart(3,'0')}°`;
+                hC.textContent = `${String(getLegHeading(2)).padStart(3,'0')}°`;
+                hA.textContent = `${String(getLegHeading(3)).padStart(3,'0')}°`;
+            }
         }
 
         function startSectorExecution() {
             ensureAudio();
             state.setNumber = 1;
             state.legNumber = 1;
-            state.currentTargetHdg = state.initialHeading;
+            state.globalLegNumber = 1;
+            state.currentTargetHdg = getLegHeading(1);
             state.legRemainingSec = state.legDurationSec;
             state.legRunning = true;
             if (state.lat !== null && state.lon !== null) {
-                addWaypoint(state.lat, state.lon, 'S1-P1', `Início Setor 1 Pernada 1 (${String(state.currentTargetHdg).padStart(3,'0')}°)`);
+                addWaypoint(state.lat, state.lon, 'P1', `Início Pernada 1 / Setor 1 (${String(state.currentTargetHdg).padStart(3,'0')}°)`);
             }
             goToStage(4);
             updateLegExecutionUI();
@@ -1225,19 +1283,28 @@
         }
 
         function updateLegExecutionUI() {
-            document.getElementById('exec-set-label').textContent = `Setor ${state.setNumber} de ${TOTAL_SEQUENTIAL_SETS} • Sequência Automática`;
-            document.getElementById('exec-leg-title').textContent = `PERNADA ${state.legNumber} DE 3`;
+            document.getElementById('exec-set-label').textContent = `Setor ${state.setNumber} de ${TOTAL_SEQUENTIAL_SETS} • Fig 5 IMRF`;
+            document.getElementById('exec-leg-title').textContent = `PERNADA ${state.globalLegNumber} DE ${TOTAL_LEGS}`;
+            const repInfo = document.getElementById('exec-leg-repeat-info');
+            if (repInfo) {
+                repInfo.textContent = `Rumo repetido nas pernadas: ${LEG_GROUP_LABELS[state.globalLegNumber - 1]}`;
+            }
             updateTopTimerDisplay();
 
-            const nextTurnDeg = state.turnDirection * 120;
-            const sign = state.turnDirection === 1 ? '+' : '';
-            if (state.legNumber < 3) {
-                const nextHdg = normalizeDeg(state.currentTargetHdg + nextTurnDeg);
-                document.getElementById('next-turn-preview').textContent = `Próxima guinada: ${sign}${nextTurnDeg}° → Rumo ${String(nextHdg).padStart(3,'0')}°`;
-            } else if (state.setNumber < TOTAL_SEQUENTIAL_SETS) {
-                document.getElementById('next-turn-preview').textContent = `Ao zerar: Setor ${state.setNumber + 1} automático → Rumo ${String(state.initialHeading).padStart(3,'0')}°`;
+            const previewEl = document.getElementById('next-turn-preview');
+            if (state.globalLegNumber < TOTAL_LEGS) {
+                const nextGlobal = state.globalLegNumber + 1;
+                const nextHdg = getLegHeading(nextGlobal);
+                const sameHdg = (nextHdg === state.currentTargetHdg);
+                if (sameHdg) {
+                    previewEl.textContent = `Próxima (P${nextGlobal}): MANTER RUMO ${String(nextHdg).padStart(3,'0')}° (cruza o Datum)`;
+                } else {
+                    const sign = state.turnDirection === 1 ? '+' : '';
+                    const turnDeg = state.turnDirection * 120;
+                    previewEl.textContent = `Próxima (P${nextGlobal}): guine ${sign}${turnDeg}° → Rumo ${String(nextHdg).padStart(3,'0')}°`;
+                }
             } else {
-                document.getElementById('next-turn-preview').textContent = `Ao zerar: Fim dos 3 setores (Etapa 5)`;
+                previewEl.textContent = `Ao zerar: Fim das 9 pernadas (Etapa 5)`;
             }
 
             renderTrackPlot();
@@ -1257,7 +1324,11 @@
                     playBeep(freq, 220, 'square', 0.35);
                     triggerVibrate(200);
                     document.body.classList.add('alert-flash-amber');
-                    showAlertBanner(`ATENÇÃO: GUINADA EM ${state.legRemainingSec}...`, 'amber');
+                    const nextHdg = state.globalLegNumber < TOTAL_LEGS ? getLegHeading(state.globalLegNumber + 1) : state.currentTargetHdg;
+                    const msg = (state.globalLegNumber < TOTAL_LEGS && nextHdg === state.currentTargetHdg)
+                        ? `ATENÇÃO: PERNADA ${state.globalLegNumber + 1} EM ${state.legRemainingSec}... (MANTENHA ${String(nextHdg).padStart(3,'0')}°)`
+                        : `ATENÇÃO: GUINADA EM ${state.legRemainingSec}...`;
+                    showAlertBanner(msg, 'amber');
                 } else if (state.legRemainingSec <= 0) {
                     document.body.classList.remove('alert-flash-amber');
                     document.body.classList.add('alert-flash-red');
@@ -1279,26 +1350,29 @@
                 clearInterval(state.legTimerId);
                 state.legTimerId = null;
             }
-            if (state.legNumber < 3) {
-                state.legNumber++;
-                state.currentTargetHdg = normalizeDeg(state.currentTargetHdg + (state.turnDirection * 120));
+            if (state.globalLegNumber < TOTAL_LEGS) {
+                const prevHdg = state.currentTargetHdg;
+                state.globalLegNumber++;
+                state.setNumber = Math.ceil(state.globalLegNumber / 3);
+                state.legNumber = ((state.globalLegNumber - 1) % 3) + 1;
+                state.currentTargetHdg = getLegHeading(state.globalLegNumber);
                 state.legRemainingSec = state.legDurationSec;
+
                 if (state.lat !== null && state.lon !== null) {
-                    addWaypoint(state.lat, state.lon, `S${state.setNumber}-P${state.legNumber}`, `Setor ${state.setNumber} Pernada ${state.legNumber} (${String(state.currentTargetHdg).padStart(3,'0')}°)`);
+                    addWaypoint(
+                        state.lat,
+                        state.lon,
+                        `P${state.globalLegNumber}`,
+                        `Setor ${state.setNumber} Pernada ${state.globalLegNumber} (${String(state.currentTargetHdg).padStart(3,'0')}°)`
+                    );
                 }
-                showAlertBanner(`GUINE PARA ${String(state.currentTargetHdg).padStart(3,'0')}°!`, 'red', 3500);
-                updateLegExecutionUI();
-                renderTelemetry();
-                startLegTimer();
-            } else if (state.setNumber < TOTAL_SEQUENTIAL_SETS) {
-                state.setNumber++;
-                state.legNumber = 1;
-                state.currentTargetHdg = state.initialHeading;
-                state.legRemainingSec = state.legDurationSec;
-                if (state.lat !== null && state.lon !== null) {
-                    addWaypoint(state.lat, state.lon, `S${state.setNumber}-P1`, `Início Setor ${state.setNumber} (${String(state.currentTargetHdg).padStart(3,'0')}°)`);
+
+                if (state.currentTargetHdg === prevHdg) {
+                    showAlertBanner(`PERNADA ${state.globalLegNumber}: MANTENHA ${String(state.currentTargetHdg).padStart(3,'0')}°!`, 'amber', 3500);
+                } else {
+                    showAlertBanner(`PERNADA ${state.globalLegNumber}: GUINE PARA ${String(state.currentTargetHdg).padStart(3,'0')}°!`, 'red', 3500);
                 }
-                showAlertBanner(`SETOR ${state.setNumber} INICIADO — RUMO ${String(state.currentTargetHdg).padStart(3,'0')}°`, 'amber', 3500);
+
                 updateLegExecutionUI();
                 renderTelemetry();
                 startLegTimer();
@@ -1308,7 +1382,7 @@
                     toggleTrackRecording(false);
                 }
                 goToStage(5);
-                showAlertBanner('3 SETORES CONCLUÍDOS • TRAJETO PAUSADO', 'green', 5000);
+                showAlertBanner('3 SETORES (9 PERNADAS) CONCLUÍDOS • TRAJETO PAUSADO', 'green', 5000);
             }
         }
 
@@ -1317,14 +1391,15 @@
             state.initialHeading = normalizeDeg(state.initialHeading + offset);
             state.setNumber = 1;
             state.legNumber = 1;
-            state.currentTargetHdg = state.initialHeading;
+            state.globalLegNumber = 1;
+            state.currentTargetHdg = getLegHeading(1);
             state.legRemainingSec = state.legDurationSec;
             state.legRunning = true;
             if (!state.recordingTrack) {
                 toggleTrackRecording(true);
             }
             if (state.lat !== null && state.lon !== null) {
-                addWaypoint(state.lat, state.lon, 'S1-P1', `Novo Ciclo Setor 1 (${String(state.currentTargetHdg).padStart(3,'0')}°)`);
+                addWaypoint(state.lat, state.lon, 'P1', `Novo Ciclo Pernada 1 (${String(state.currentTargetHdg).padStart(3,'0')}°)`);
             }
             updateSetupDisplays();
             goToStage(4);
@@ -1387,6 +1462,7 @@
             state.legRunning = false;
             state.setNumber = 1;
             state.legNumber = 1;
+            state.globalLegNumber = 1;
             state.driftRemainingSec = state.driftDurationSec;
             state.legRemainingSec = state.legDurationSec;
             document.getElementById('datum-info-card').classList.add('hidden');
