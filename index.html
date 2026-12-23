@@ -66,6 +66,29 @@
             0%, 100% { box-shadow: inset 0 0 0 0 rgba(34, 197, 94, 0); border-color: #22c55e; }
             50% { box-shadow: inset 0 0 44px 12px rgba(34, 197, 94, 0.48); border-color: #86efac; }
         }
+        @keyframes next-btn-pulse {
+            0%, 100% {
+                box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.95), 0 0 18px rgba(245, 158, 11, 0.85);
+                transform: scale(1);
+                filter: brightness(1.05);
+            }
+            50% {
+                box-shadow: 0 0 0 12px rgba(251, 191, 36, 0), 0 0 30px rgba(251, 191, 36, 1);
+                transform: scale(1.025);
+                filter: brightness(1.28);
+            }
+        }
+        .next-step-pulse {
+            animation: next-btn-pulse 0.95s ease-in-out infinite;
+            outline: 3px solid #fbbf24;
+            outline-offset: 2px;
+        }
+        body.night-vision .next-step-pulse {
+            outline: 3px solid #ef4444 !important;
+            animation: none;
+            box-shadow: 0 0 18px rgba(239, 68, 68, 0.9) !important;
+        }
+
         .alert-flash-amber { animation: flash-amber 0.8s infinite; }
         .alert-flash-red { animation: flash-red 0.5s infinite; }
         .alert-pulse-green { animation: pulse-green 1.2s infinite; }
@@ -229,7 +252,7 @@
                 </div>
             </div>
 
-            <button onclick="markDatum()" class="w-full py-4 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-slate-950 font-black text-base tracking-wide shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 transition nv-btn-primary">
+            <button id="btn-mark-datum" onclick="markDatum()" class="w-full py-4 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-slate-950 font-black text-base tracking-wide shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 transition nv-btn-primary">
                 MARCAR BOIA (DATUM)
             </button>
 
@@ -240,12 +263,12 @@
                 </div>
                 <div id="datum-coords-saved" class="text-sm font-mono-num text-slate-100 font-bold">---</div>
                 <div class="mt-1 pt-2 border-t border-slate-800 flex items-center justify-between">
-                    <span class="text-xs text-slate-400 uppercase font-bold">Espera da Deriva (veja no Timer acima)</span>
+                    <span id="drift-status-note" class="text-xs text-slate-400 uppercase font-bold">Espera da Deriva (veja no Timer acima)</span>
                     <button onclick="toggleDriftTimer()" id="btn-drift-toggle" class="px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm font-bold nv-panel">Pausar</button>
                 </div>
             </div>
 
-            <button onclick="goToStage(2)" class="w-full py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-extrabold text-sm flex items-center justify-center gap-2 transition active:scale-95 nv-panel">
+            <button id="btn-go-stage-2" onclick="goToStage(2)" class="w-full py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-extrabold text-sm flex items-center justify-center gap-2 transition active:scale-95 nv-panel">
                 Ir para Etapa 2: Retornar ao Ponto Inicial →
             </button>
         </section>
@@ -289,7 +312,7 @@
 
             <div class="grid grid-cols-2 gap-2 mt-1">
                 <button onclick="goToStage(1)" class="py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 font-bold text-sm transition active:scale-95 nv-panel">← Voltar</button>
-                <button onclick="goToStage(3)" class="py-3.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm transition active:scale-95 nv-btn-primary">Etapa 3: Rumo →</button>
+                <button id="btn-go-stage-3" onclick="goToStage(3)" class="py-3.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm transition active:scale-95 nv-btn-primary">Etapa 3: Rumo →</button>
             </div>
         </section>
 
@@ -369,7 +392,7 @@
                 </div>
             </div>
 
-            <button onclick="startSectorExecution()" class="w-full py-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-black text-base tracking-wide shadow-lg shadow-emerald-500/20 transition nv-btn-primary">
+            <button id="btn-start-sectors" onclick="startSectorExecution()" class="w-full py-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-black text-base tracking-wide shadow-lg shadow-emerald-500/20 transition nv-btn-primary">
                 INICIAR 3 SETORES SEQUENCIAIS →
             </button>
             <button onclick="goToStage(2)" class="text-sm text-slate-300 hover:text-white font-semibold py-1">← Voltar para Etapa 2</button>
@@ -588,15 +611,7 @@
         const TOTAL_LEGS = 9;
 
         // Sequência de offsets (em múltiplos de 120°) baseada na Fig 5 (IMRF):
-        // Pernada 1: 0°   (Grupo B: 1, 5, 9)
-        // Pernada 2: 120° (Grupo C: 2, 6, 7)
-        // Pernada 3: 240° (Grupo A: 3, 4, 8)
-        // Pernada 4: 240° (repete 3)
-        // Pernada 5: 0°   (repete 1)
-        // Pernada 6: 120° (repete 2)
-        // Pernada 7: 120° (repete 6)
-        // Pernada 8: 240° (repete 3 e 4)
-        // Pernada 9: 0°   (repete 1 e 5)
+        // 1=5=9 (0°), 2=6=7 (120°), 3=4=8 (240°)
         const LEG_HEADING_OFFSETS = [0, 120, 240, 240, 0, 120, 120, 240, 0];
 
         const LEG_GROUP_LABELS = [
@@ -633,15 +648,20 @@
             driftRemainingSec: 120,
             driftTimerId: null,
             driftRunning: false,
+            driftCompleted: false,
+
+            datumArrived: false,
+            headingLocked: false,
+            speedRecorded: false,
 
             arrivedAlertTriggered: false,
 
             setNumber: 1,
-            legNumber: 1,        // 1 a 3 dentro do setor atual
-            globalLegNumber: 1,  // 1 a 9 (sequência Fig 5 IMRF)
+            legNumber: 1,
+            globalLegNumber: 1,
             initialHeading: 0,
             currentTargetHdg: 0,
-            turnDirection: 1,    // 1 = BE (+120°), -1 = BB (-120°)
+            turnDirection: 1,
             targetSpeedKts: 6.0,
             legDurationSec: 60,
             legRemainingSec: 60,
@@ -680,6 +700,22 @@
                 html += `<line x1="120" y1="${y1}" x2="120" y2="${y2}" stroke="${color}" stroke-width="${width}" transform="rotate(${i} 120 120)" />`;
             }
             container.innerHTML = html;
+        }
+
+        function updateNextActionHighlights() {
+            const ids = ['btn-mark-datum', 'btn-go-stage-2', 'btn-go-stage-3', 'btn-start-sectors'];
+            ids.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.remove('next-step-pulse');
+            });
+
+            if (state.stage === 1 && state.driftCompleted) {
+                document.getElementById('btn-go-stage-2')?.classList.add('next-step-pulse');
+            } else if (state.stage === 2 && state.datumArrived) {
+                document.getElementById('btn-go-stage-3')?.classList.add('next-step-pulse');
+            } else if (state.stage === 3 && state.headingLocked && state.speedRecorded) {
+                document.getElementById('btn-start-sectors')?.classList.add('next-step-pulse');
+            }
         }
 
         function ensureAudio() {
@@ -871,7 +907,9 @@
             } else if (state.stage === 1 && state.datum) {
                 lbl.textContent = 'Deriva';
                 disp.textContent = formatTimeMMSS(state.driftRemainingSec);
-                box.className = 'bg-slate-950/95 border-2 border-amber-500/50 rounded-xl p-2.5 text-center nv-panel flex flex-col justify-center';
+                box.className = state.driftRemainingSec <= 3 && state.driftRunning
+                    ? 'bg-amber-950/90 border-2 border-amber-400 rounded-xl p-2.5 text-center nv-panel flex flex-col justify-center'
+                    : 'bg-slate-950/95 border-2 border-amber-500/50 rounded-xl p-2.5 text-center nv-panel flex flex-col justify-center';
             } else {
                 lbl.textContent = 'Timer';
                 disp.textContent = '--:--';
@@ -914,6 +952,8 @@
                 if (distMeters <= radius) {
                     proxBox.classList.add('alert-pulse-green');
                     showAlertBanner('SOBRE O PONTO INICIAL (DATUM)!', 'green');
+                    state.datumArrived = true;
+                    updateNextActionHighlights();
                     if (!state.arrivedAlertTriggered) {
                         state.arrivedAlertTriggered = true;
                         playBeep(1200, 300, 'triangle');
@@ -922,6 +962,8 @@
                 } else {
                     proxBox.classList.remove('alert-pulse-green');
                     state.arrivedAlertTriggered = false;
+                    state.datumArrived = false;
+                    updateNextActionHighlights();
                 }
             } else if (state.stage === 4) {
                 targetLblEl.textContent = `S${state.setNumber} • P${state.globalLegNumber}`;
@@ -1140,6 +1182,7 @@
                 document.getElementById('next-target-speed').textContent = `${state.targetSpeedKts.toFixed(1)} kt`;
             }
             updateTopTimerDisplay();
+            updateNextActionHighlights();
         }
 
         function adjustDriftTime(deltaSec) {
@@ -1168,9 +1211,19 @@
                 showAlertBanner('BOIA (DATUM) MARCADA • GRAVANDO TRAJETO', 'green', 2500);
             }
             state.datum = { lat: state.lat, lon: state.lon, timestamp: new Date().toLocaleTimeString('pt-BR') };
+            state.driftCompleted = false;
+            state.datumArrived = false;
             document.getElementById('datum-info-card').classList.remove('hidden');
             document.getElementById('datum-timestamp').textContent = state.datum.timestamp;
             document.getElementById('datum-coords-saved').textContent = `${formatDD(state.datum.lat, state.datum.lon)} (${formatDDM(state.datum.lat, state.datum.lon)})`;
+            const note = document.getElementById('drift-status-note');
+            if (note) note.textContent = 'Espera da Deriva (veja no Timer acima)';
+            const btnToggle = document.getElementById('btn-drift-toggle');
+            if (btnToggle) {
+                btnToggle.style.display = 'inline-block';
+                btnToggle.textContent = 'Pausar';
+            }
+
             addWaypoint(state.datum.lat, state.datum.lon, 'Datum - Boia', `Lançamento da boia às ${state.datum.timestamp}`);
 
             const autoRec = document.getElementById('auto-record-datum');
@@ -1182,23 +1235,45 @@
             triggerVibrate(150);
             state.driftRemainingSec = state.driftDurationSec;
             startDriftTimer();
+            updateNextActionHighlights();
             renderTelemetry();
         }
         function startDriftTimer() {
             if (state.driftTimerId) clearInterval(state.driftTimerId);
             state.driftRunning = true;
-            document.getElementById('btn-drift-toggle').textContent = 'Pausar';
+            const btnToggle = document.getElementById('btn-drift-toggle');
+            if (btnToggle) {
+                btnToggle.style.display = 'inline-block';
+                btnToggle.textContent = 'Pausar';
+            }
             updateTopTimerDisplay();
             state.driftTimerId = setInterval(() => {
                 if (!state.driftRunning) return;
                 state.driftRemainingSec--;
                 updateTopTimerDisplay();
-                if (state.driftRemainingSec <= 0) {
+
+                if (state.driftRemainingSec > 0 && state.driftRemainingSec <= 3) {
+                    const freq = state.driftRemainingSec === 1 ? 1300 : (state.driftRemainingSec === 2 ? 1050 : 880);
+                    playBeep(freq, 220, 'square', 0.35);
+                    triggerVibrate(200);
+                    document.body.classList.add('alert-flash-amber');
+                    showAlertBanner(`DERIVA TERMINA EM ${state.driftRemainingSec}...`, 'amber');
+                } else if (state.driftRemainingSec <= 0) {
                     clearInterval(state.driftTimerId);
+                    state.driftTimerId = null;
                     state.driftRunning = false;
-                    document.getElementById('btn-drift-toggle').textContent = 'Concluído';
-                    playBeep(1000, 600, 'triangle');
-                    triggerVibrate([300, 150, 300]);
+                    state.driftCompleted = true;
+                    document.body.classList.remove('alert-flash-amber');
+                    document.body.classList.add('alert-flash-red');
+                    playBeep(1500, 650, 'sawtooth', 0.35);
+                    triggerVibrate([350, 100, 350]);
+                    setTimeout(() => document.body.classList.remove('alert-flash-red'), 1500);
+
+                    if (btnToggle) btnToggle.style.display = 'none';
+                    const note = document.getElementById('drift-status-note');
+                    if (note) note.textContent = 'Espera da deriva concluída — avance para a Etapa 2';
+
+                    updateNextActionHighlights();
                     showAlertBanner('ESPERA DE DERIVA CONCLUÍDA! VÁ PARA ETAPA 2', 'green', 5000);
                 }
             }, 1000);
@@ -1210,9 +1285,11 @@
 
         function lockInitialHeading() {
             state.initialHeading = state.heading;
+            state.headingLocked = true;
             playBeep(780, 120);
             triggerVibrate(80);
             updateSetupDisplays();
+            updateNextActionHighlights();
             renderTelemetry();
         }
         function adjustLockedHeading(delta) {
@@ -1222,8 +1299,10 @@
         }
         function recordTargetSpeed() {
             state.targetSpeedKts = Math.max(0.5, Math.round(state.speedKts * 2) / 2);
+            state.speedRecorded = true;
             playBeep(780, 120);
             updateSetupDisplays();
+            updateNextActionHighlights();
         }
         function adjustTargetSpeed(delta) {
             state.targetSpeedKts = Math.max(0.5, Math.round((state.targetSpeedKts + delta) * 2) / 2);
@@ -1459,6 +1538,10 @@
             if (state.legTimerId) clearInterval(state.legTimerId);
             state.datum = null;
             state.driftRunning = false;
+            state.driftCompleted = false;
+            state.datumArrived = false;
+            state.headingLocked = false;
+            state.speedRecorded = false;
             state.legRunning = false;
             state.setNumber = 1;
             state.legNumber = 1;
@@ -1466,6 +1549,11 @@
             state.driftRemainingSec = state.driftDurationSec;
             state.legRemainingSec = state.legDurationSec;
             document.getElementById('datum-info-card').classList.add('hidden');
+            const btnToggle = document.getElementById('btn-drift-toggle');
+            if (btnToggle) {
+                btnToggle.style.display = 'inline-block';
+                btnToggle.textContent = 'Pausar';
+            }
             closeResetModal();
             goToStage(1);
         }
