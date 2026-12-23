@@ -429,13 +429,13 @@
                 <button onclick="advanceLegOrFinish()" class="py-3.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 font-bold text-sm text-amber-200 transition active:scale-95 nv-btn-primary">
                     Pular / Guinada
                 </button>
-                <button onclick="goToStage(5)" class="py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold text-sm text-slate-200 transition active:scale-95 nv-panel">
+                <button onclick="finishCurrentCycleEarly()" class="py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold text-sm text-slate-200 transition active:scale-95 nv-panel">
                     Finalizar
                 </button>
             </div>
         </section>
 
-        <!-- ETAPA 5: FIM DOS 3 SETORES -->
+        <!-- ETAPA 5: FIM DOS 3 SETORES + HISTÓRICO DE COMPARAÇÃO -->
         <section id="stage-5" class="stage-panel hidden bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl nv-panel flex flex-col gap-3">
             <div class="text-center py-2">
                 <span class="inline-block px-3.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 text-xs font-black uppercase tracking-widest mb-1.5">
@@ -445,18 +445,58 @@
                 <p class="text-sm text-slate-300 nv-sub mt-1">As 9 pernadas seguiram o padrão Fig 5 (3=4=8, 5=1=9 e 6=7).</p>
             </div>
 
-            <div class="grid grid-cols-3 gap-2 bg-slate-950 border border-slate-800 rounded-xl p-3 text-center nv-panel">
+            <!-- MÉTRICAS DO ÚLTIMO CICLO -->
+            <div class="grid grid-cols-3 gap-2 bg-slate-950 border border-emerald-500/40 rounded-xl p-3 text-center nv-panel">
                 <div>
-                    <span class="block text-xs font-bold uppercase text-slate-400 nv-sub">Setores</span>
-                    <span id="summary-set-num" class="text-2xl font-black font-mono-num text-white nv-accent">3/3</span>
+                    <span class="block text-[11px] font-bold uppercase text-slate-400 nv-sub">Distância</span>
+                    <span id="last-cycle-dist-nm" class="text-2xl font-black font-mono-num text-emerald-400 nv-accent">0.00 MN</span>
+                    <span id="last-cycle-dist-m" class="block text-[11px] font-mono-num text-slate-400">0 m</span>
                 </div>
                 <div>
-                    <span class="block text-xs font-bold uppercase text-slate-400 nv-sub">Rumo Base</span>
-                    <span id="summary-hdg" class="text-2xl font-black font-mono-num text-amber-400 nv-accent">000°</span>
+                    <span class="block text-[11px] font-bold uppercase text-slate-400 nv-sub">Tempo Total</span>
+                    <span id="last-cycle-time" class="text-2xl font-black font-mono-num text-sky-400 nv-accent">00:00</span>
+                    <span class="block text-[11px] text-slate-400">corrido</span>
                 </div>
                 <div>
-                    <span class="block text-xs font-bold uppercase text-slate-400 nv-sub">Pernada</span>
-                    <span id="summary-time" class="text-2xl font-black font-mono-num text-sky-400 nv-accent">01:00</span>
+                    <span class="block text-[11px] font-bold uppercase text-slate-400 nv-sub">Vel. Média</span>
+                    <span id="last-cycle-spd" class="text-2xl font-black font-mono-num text-amber-400 nv-accent">0.0 kt</span>
+                    <span id="last-cycle-target-spd" class="block text-[11px] font-mono-num text-slate-400">Alvo: 6.0 kt</span>
+                </div>
+            </div>
+
+            <!-- HISTÓRICO COMPARATIVO DOS CICLOS -->
+            <div id="cycle-history-card" class="hidden bg-slate-950 border border-slate-800 rounded-xl p-3 nv-panel flex flex-col gap-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-slate-200 nv-accent">Histórico de Ciclos</span>
+                    <button onclick="clearCycleHistory()" class="text-[11px] font-bold text-slate-400 hover:text-red-400 underline">Limpar histórico</button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs font-mono-num text-left border-collapse">
+                        <thead>
+                            <tr class="text-[10px] font-sans uppercase text-slate-400 border-b border-slate-800">
+                                <th class="py-1.5 pr-2">Ciclo</th>
+                                <th class="py-1.5 px-1 text-right">Distância</th>
+                                <th class="py-1.5 px-1 text-right">Tempo</th>
+                                <th class="py-1.5 pl-1 text-right">Média</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cycle-history-tbody" class="divide-y divide-slate-800/70"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center nv-panel">
+                <div>
+                    <span class="block text-[10px] font-bold uppercase text-slate-400 nv-sub">Setores</span>
+                    <span id="summary-set-num" class="text-lg font-black font-mono-num text-white nv-accent">3/3</span>
+                </div>
+                <div>
+                    <span class="block text-[10px] font-bold uppercase text-slate-400 nv-sub">Rumo Base</span>
+                    <span id="summary-hdg" class="text-lg font-black font-mono-num text-amber-400 nv-accent">000°</span>
+                </div>
+                <div>
+                    <span class="block text-[10px] font-bold uppercase text-slate-400 nv-sub">Pernada</span>
+                    <span id="summary-time" class="text-lg font-black font-mono-num text-sky-400 nv-accent">01:00</span>
                 </div>
             </div>
 
@@ -587,7 +627,7 @@
     <div id="reset-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-slate-900 border border-slate-700 rounded-2xl p-5 max-w-xs w-full text-center shadow-2xl nv-panel">
             <h3 class="text-lg font-extrabold text-white nv-accent">Reiniciar Operação?</h3>
-            <p class="text-sm text-slate-300 nv-sub mt-1.5 mb-4">Isso apagará o Datum salvo, o progresso dos setores e os timers em execução.</p>
+            <p class="text-sm text-slate-300 nv-sub mt-1.5 mb-4">Isso apagará o Datum salvo, o progresso dos setores, o histórico de ciclos e os timers em execução.</p>
             <div class="grid grid-cols-2 gap-2">
                 <button onclick="closeResetModal()" class="py-2.5 rounded-xl bg-slate-800 text-slate-200 font-bold text-sm">Cancelar</button>
                 <button onclick="confirmFullReset()" class="py-2.5 rounded-xl bg-red-600 text-white font-bold text-sm">Sim, Reiniciar</button>
@@ -668,6 +708,11 @@
             legTimerId: null,
             legRunning: false,
 
+            // Controle de métricas por ciclo
+            cycleStartTrackIdx: 0,
+            cycleStartTimeMs: null,
+            cycleHistory: [],
+
             recordingTrack: false,
             trackPoints: [],
             waypoints: [],
@@ -686,6 +731,7 @@
             updateSetupDisplays();
             renderTelemetry();
             renderTrackPlot();
+            renderCycleHistory();
         };
 
         function buildCompassTicks() {
@@ -1180,9 +1226,98 @@
                 document.getElementById('summary-time').textContent = formatTimeMMSS(state.legDurationSec);
                 document.getElementById('next-leg-time').textContent = formatTimeMMSS(state.legDurationSec);
                 document.getElementById('next-target-speed').textContent = `${state.targetSpeedKts.toFixed(1)} kt`;
+                renderCycleHistory();
             }
             updateTopTimerDisplay();
             updateNextActionHighlights();
+        }
+
+        // ---- FUNÇÕES DE MÉTRICAS E HISTÓRICO DE CICLOS ----
+        function computeCycleMetrics() {
+            const startIdx = Math.max(0, Math.min(state.cycleStartTrackIdx, state.trackPoints.length));
+            let distMeters = 0;
+            for (let i = startIdx + 1; i < state.trackPoints.length; i++) {
+                const prev = state.trackPoints[i - 1];
+                const curr = state.trackPoints[i];
+                const { distMeters: d } = calcDistanceAndBearing(prev.lat, prev.lon, curr.lat, curr.lon);
+                distMeters += d;
+            }
+            const distNM = distMeters / 1852;
+            const elapsedSec = state.cycleStartTimeMs ? Math.max(1, Math.round((Date.now() - state.cycleStartTimeMs) / 1000)) : 0;
+            const elapsedHours = elapsedSec / 3600;
+            const avgSpeedKts = elapsedHours > 0 ? distNM / elapsedHours : 0;
+
+            return {
+                distMeters,
+                distNM,
+                elapsedSec,
+                avgSpeedKts,
+                targetSpeedKts: state.targetSpeedKts,
+                initialHeading: state.initialHeading,
+                legsCompleted: state.globalLegNumber
+            };
+        }
+
+        function recordCompletedCycle() {
+            if (!state.cycleStartTimeMs) return;
+            const m = computeCycleMetrics();
+            const entry = {
+                cycleNum: state.cycleHistory.length + 1,
+                timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+                ...m
+            };
+            state.cycleHistory.push(entry);
+            state.cycleStartTimeMs = null;
+            renderCycleHistory();
+        }
+
+        function renderCycleHistory() {
+            const card = document.getElementById('cycle-history-card');
+            const tbody = document.getElementById('cycle-history-tbody');
+            const distNmEl = document.getElementById('last-cycle-dist-nm');
+            const distMEl = document.getElementById('last-cycle-dist-m');
+            const timeEl = document.getElementById('last-cycle-time');
+            const spdEl = document.getElementById('last-cycle-spd');
+            const tgtEl = document.getElementById('last-cycle-target-spd');
+
+            if (state.cycleHistory.length > 0) {
+                const last = state.cycleHistory[state.cycleHistory.length - 1];
+                if (distNmEl) distNmEl.textContent = `${last.distNM.toFixed(2)} MN`;
+                if (distMEl) distMEl.textContent = `${Math.round(last.distMeters)} m`;
+                if (timeEl) timeEl.textContent = formatTimeMMSS(last.elapsedSec);
+                if (spdEl) spdEl.textContent = `${last.avgSpeedKts.toFixed(1)} kt`;
+                if (tgtEl) tgtEl.textContent = `Alvo: ${last.targetSpeedKts.toFixed(1)} kt`;
+
+                if (card && tbody) {
+                    card.classList.remove('hidden');
+                    tbody.innerHTML = state.cycleHistory.map((c, idx) => {
+                        const isLast = idx === state.cycleHistory.length - 1;
+                        return `<tr class="${isLast ? 'bg-emerald-500/10 text-white font-bold' : 'text-slate-300'}">
+                            <td class="py-1.5 pr-2">#${c.cycleNum} <span class="text-[10px] text-slate-400 font-normal">(${c.timestamp})</span></td>
+                            <td class="py-1.5 px-1 text-right">${c.distNM.toFixed(2)} MN</td>
+                            <td class="py-1.5 px-1 text-right">${formatTimeMMSS(c.elapsedSec)}</td>
+                            <td class="py-1.5 pl-1 text-right text-amber-300">${c.avgSpeedKts.toFixed(1)} kt</td>
+                        </tr>`;
+                    }).join('');
+                }
+            } else {
+                if (distNmEl) distNmEl.textContent = '0.00 MN';
+                if (distMEl) distMEl.textContent = '0 m';
+                if (timeEl) timeEl.textContent = '00:00';
+                if (spdEl) spdEl.textContent = '0.0 kt';
+                if (tgtEl) tgtEl.textContent = `Alvo: ${state.targetSpeedKts.toFixed(1)} kt`;
+                if (card) card.classList.add('hidden');
+            }
+        }
+
+        function clearCycleHistory() {
+            state.cycleHistory = [];
+            renderCycleHistory();
+        }
+
+        function finishCurrentCycleEarly() {
+            recordCompletedCycle();
+            goToStage(5);
         }
 
         function adjustDriftTime(deltaSec) {
@@ -1351,6 +1486,10 @@
             state.currentTargetHdg = getLegHeading(1);
             state.legRemainingSec = state.legDurationSec;
             state.legRunning = true;
+
+            state.cycleStartTrackIdx = state.trackPoints.length;
+            state.cycleStartTimeMs = Date.now();
+
             if (state.lat !== null && state.lon !== null) {
                 addWaypoint(state.lat, state.lon, 'P1', `Início Pernada 1 / Setor 1 (${String(state.currentTargetHdg).padStart(3,'0')}°)`);
             }
@@ -1457,6 +1596,7 @@
                 startLegTimer();
             } else {
                 state.legRunning = false;
+                recordCompletedCycle();
                 if (state.recordingTrack) {
                     toggleTrackRecording(false);
                 }
@@ -1474,6 +1614,10 @@
             state.currentTargetHdg = getLegHeading(1);
             state.legRemainingSec = state.legDurationSec;
             state.legRunning = true;
+
+            state.cycleStartTrackIdx = state.trackPoints.length;
+            state.cycleStartTimeMs = Date.now();
+
             if (!state.recordingTrack) {
                 toggleTrackRecording(true);
             }
@@ -1548,6 +1692,10 @@
             state.globalLegNumber = 1;
             state.driftRemainingSec = state.driftDurationSec;
             state.legRemainingSec = state.legDurationSec;
+            state.cycleStartTrackIdx = 0;
+            state.cycleStartTimeMs = null;
+            state.cycleHistory = [];
+            renderCycleHistory();
             document.getElementById('datum-info-card').classList.add('hidden');
             const btnToggle = document.getElementById('btn-drift-toggle');
             if (btnToggle) {
